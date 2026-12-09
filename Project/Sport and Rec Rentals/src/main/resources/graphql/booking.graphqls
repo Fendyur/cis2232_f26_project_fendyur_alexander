@@ -1,0 +1,51 @@
+# Booking GraphQL schema (sprint 4)
+# Extends the Query and Mutation types in skillsAssessment.graphqls so the
+# squash queries keep working. Try it in GraphiQL at /graphiql.
+# @author Alexander Fendyur
+# @author Claude (AI)
+# @since 09/12/2026
+
+# A room booking. The prices are calculated by BookingBO.
+type Booking {
+  id: Int
+  bookingName: String
+  roomType: String
+  bookingDate: String
+  startTime: String
+  endTime: String
+  groupNum: Int
+  equipmentNeeded: Boolean
+  birthday: Boolean
+  phone: String
+  email: String
+  basePrice: Float
+  birthdayCost: Float
+  tax: Float
+  totalPrice: Float
+}
+
+# Values entered for a new booking (validated with the same rules as the Add form)
+input BookingInput {
+  bookingName: String
+  roomType: String
+  bookingDate: String
+  startTime: String
+  endTime: String
+  groupNum: Int
+  equipmentNeeded: Boolean
+  birthday: Boolean
+  phone: String
+  email: String
+}
+
+extend type Query {
+  # All bookings sorted by date and start time
+  bookings: [Booking!]!
+  # One booking, or null if there is no booking with the id
+  booking(id: Int!): Booking
+}
+
+extend type Mutation {
+  # Validate, calculate the prices and save a booking
+  addBooking(input: BookingInput!): Booking!
+}
