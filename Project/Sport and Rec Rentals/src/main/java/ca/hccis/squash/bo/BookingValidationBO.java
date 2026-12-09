@@ -1,13 +1,20 @@
 package ca.hccis.squash.bo;
 
 import ca.hccis.squash.jpa.entity.Booking;
+import jakarta.validation.Validator;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.BindingResult;
 import org.springframework.validation.Errors;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.beanvalidation.SpringValidatorAdapter;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Business validation for a booking. These are the rules that the Bean
@@ -24,8 +31,17 @@ import java.time.format.ResolverStyle;
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 19/11/2026
+ * @modifiedby Claude (AI) 2026-12-09 Added validateAll and getFieldErrorMap so the
+ * REST service and the GraphQL controller (sprint 4) use the same annotation and
+ * business rules as the MVC form.
  */
 public class BookingValidationBO {
+
+    //Claude (AI) 2026-12-09 Object name used for the binding result of the web services
+    public static final String OBJECT_NAME_BOOKING = "booking";
+
+    //Claude (AI) 2026-12-09 Separator used when one field has more than one error
+    public static final String FIELD_ERROR_SEPARATOR = "; ";
 
     public static final String FIELD_BOOKING_DATE = "bookingDate";
     public static final String FIELD_END_TIME = "endTime";
@@ -133,5 +149,51 @@ public class BookingValidationBO {
             }
         }
         return errorCount;
+    }
+
+    /**
+     * Run all of the validation for a booking that was not entered on the MVC
+     * form (REST service and GraphQL): the Jakarta Bean Validation annotations on
+     * the entity and then the business rules in validateBooking. This gives the
+     * web services exactly the same rules as the add/edit form.
+     *
+     * @param booking    Booking to validate
+     * @param newBooking true when adding a booking (date must be today or later), false when updating
+     * @param today      Today's date (passed in so the rules can be tested)
+     * @param validator  Jakarta Bean Validation validator
+     * @return Binding result with any errors (hasErrors() is false when the booking is valid)
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 09/12/2026
+     */
+    public static BindingResult validateAll(Booking booking, boolean newBooking, LocalDate today,
+                                            Validator validator) {
+        BindingResult bindingResult = new BeanPropertyBindingResult(booking, OBJECT_NAME_BOOKING);
+
+        //Annotation rules first (required, formats, sizes) then the business rules
+        new SpringValidatorAdapter(validator).validate(booking, bindingResult);
+        validateBooking(booking, newBooking, today, bindingResult);
+        return bindingResult;
+    }
+
+    /**
+     * Convert the field errors in a binding result to a map of field name to
+     * message for a JSON/GraphQL error response. If a field has more than one
+     * error the messages are joined with "; ".
+     *
+     * @param errors Errors to convert
+     * @return Map of field name to error message(s), in the order the errors were added
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 09/12/2026
+     */
+    public static Map<String, String> getFieldErrorMap(Errors errors) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        for (FieldError fieldError : errors.getFieldErrors()) {
+            //Join the messages when a field has more than one error
+            fieldErrors.merge(fieldError.getField(), String.valueOf(fieldError.getDefaultMessage()),
+                    (oldMessage, newMessage) -> oldMessage + FIELD_ERROR_SEPARATOR + newMessage);
+        }
+        return fieldErrors;
     }
 }

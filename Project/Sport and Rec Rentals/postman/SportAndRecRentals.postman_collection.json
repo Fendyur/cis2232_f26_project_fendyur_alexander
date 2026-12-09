@@ -1,0 +1,394 @@
+{
+  "info": {
+    "_postman_id": "5b0e6d6e-6a43-4c3f-9a51-2f8d2b1c4e15",
+    "name": "Sport and Rec Rentals API",
+    "description": "Sprint 4 booking web services (REST, OAuth secured get all) and the Open-Meteo forecast.\nRun the requests in order (Add sets {{bookingId}} for Update and Delete).\n@author Alexander Fendyur\n@author Claude (AI)\n@since 09/12/2026",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Get all bookings (200)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings",
+        "description": "Returns every booking (204 No Content if there are none)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Response is a list of bookings\", function () {",
+              "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get one booking (200)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings/1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Booking id is 1\", function () {",
+              "    pm.expect(pm.response.json().id).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get one booking - missing (404)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings/999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test(\"Error body has status 404\", function () {",
+              "    pm.expect(pm.response.json().status).to.eql(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Add booking - valid (201)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookingName\": \"Postman Test\",\n  \"roomType\": \"Party Room\",\n  \"bookingDate\": \"{{futureDate}}\",\n  \"startTime\": \"13:00\",\n  \"endTime\": \"16:00\",\n  \"groupNum\": 12,\n  \"equipmentNeeded\": false,\n  \"birthday\": true,\n  \"phone\": \"902-555-1234\",\n  \"email\": \"postman@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Booking date a week from today (new bookings must be today or later)",
+              "const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);",
+              "pm.collectionVariables.set('futureDate', nextWeek.toISOString().substring(0, 10));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 201 Created\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test(\"Location header is set\", function () {",
+              "    pm.response.to.have.header(\"Location\");",
+              "});",
+              "pm.test(\"Prices are calculated (150 + 75 + 15% tax = 258.75)\", function () {",
+              "    pm.expect(pm.response.json().totalPrice).to.eql(258.75);",
+              "});",
+              "// Save the new id for the update and delete requests",
+              "pm.collectionVariables.set('bookingId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Add booking - invalid (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookingName\": \"\",\n  \"roomType\": \"Ballroom\",\n  \"bookingDate\": \"2020-01-01\",\n  \"startTime\": \"16:00\",\n  \"endTime\": \"13:00\",\n  \"groupNum\": 0,\n  \"phone\": \"123\",\n  \"email\": \"not-an-email\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 400 Bad Request\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test(\"Field errors are returned\", function () {",
+              "    const errorBody = pm.response.json();",
+              "    pm.expect(errorBody.error).to.eql(\"Validation failed\");",
+              "    pm.expect(errorBody.fieldErrors).to.have.property(\"bookingName\");",
+              "    pm.expect(errorBody.fieldErrors).to.have.property(\"bookingDate\");",
+              "    pm.expect(errorBody.fieldErrors).to.have.property(\"endTime\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update booking (200)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings/{{bookingId}}",
+        "description": "Run 'Add booking - valid' first so {{bookingId}} is set.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookingName\": \"Postman Test Updated\",\n  \"roomType\": \"Gym\",\n  \"bookingDate\": \"{{futureDate}}\",\n  \"startTime\": \"13:00\",\n  \"endTime\": \"16:00\",\n  \"groupNum\": 12,\n  \"equipmentNeeded\": false,\n  \"birthday\": false,\n  \"phone\": \"902-555-1234\",\n  \"email\": \"postman@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Prices are recalculated (Gym 200 + 15% tax = 230)\", function () {",
+              "    pm.expect(pm.response.json().totalPrice).to.eql(230);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update booking - missing (404)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings/999999",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookingName\": \"Postman Test Updated\",\n  \"roomType\": \"Gym\",\n  \"bookingDate\": \"{{futureDate}}\",\n  \"startTime\": \"13:00\",\n  \"endTime\": \"16:00\",\n  \"groupNum\": 12,\n  \"equipmentNeeded\": false,\n  \"birthday\": false,\n  \"phone\": \"902-555-1234\",\n  \"email\": \"postman@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete booking (204)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings/{{bookingId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 204 No Content\", function () {",
+              "    pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete booking - missing (404)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/BookingService/v1/bookings/{{bookingId}}",
+        "description": "Run after 'Delete booking (204)': the booking is already gone."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Secured get all bookings (Google ID token)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/apisecure/BookingService/v1/bookings",
+        "description": "Set the googleIdToken collection variable to the id_token from the Google OAuth 2.0 Playground (scopes: openid email). Expected 200; 401 with no/invalid/expired token; 403 if the email is not allowed.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{googleIdToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 with a valid token, 401 without/invalid token, 403 email not allowed\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 204, 401, 403]);",
+              "});",
+              "if (!pm.collectionVariables.get(\"googleIdToken\")) {",
+              "    pm.test(\"No token set so the status is 401 Unauthorized\", function () {",
+              "        pm.response.to.have.status(401);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Open-Meteo forecast for a booking date",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=46.3912&longitude=-63.7887&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FNew_York&start_date={{weatherDate}}&end_date={{weatherDate}}",
+        "description": "Weather used by the API client page for a booking date. A date more than ~16 days ahead returns 400 with {\"error\":true,\"reason\":...}."
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Forecast for a date 3 days from today (forecasts only go about 16 days ahead)",
+              "const forecastDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);",
+              "pm.collectionVariables.set('weatherDate', forecastDate.toISOString().substring(0, 10));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test(\"Daily max/min temperature and precipitation probability are returned\", function () {",
+              "    const daily = pm.response.json().daily;",
+              "    pm.expect(daily).to.have.property(\"temperature_2m_max\");",
+              "    pm.expect(daily).to.have.property(\"temperature_2m_min\");",
+              "    pm.expect(daily).to.have.property(\"precipitation_probability_max\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "googleIdToken",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": "1"
+    },
+    {
+      "key": "futureDate",
+      "value": ""
+    },
+    {
+      "key": "weatherDate",
+      "value": ""
+    }
+  ]
+}

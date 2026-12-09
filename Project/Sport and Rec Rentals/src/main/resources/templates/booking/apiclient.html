@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<!--
+    Booking API client page (sprint 4). The JavaScript on this page uses fetch
+    to call the booking REST services (get all, get one, add, update, delete
+    and the OAuth secured get all) and shows the HTTP status code and the JSON
+    of each response. When one booking is shown it also calls the Open-Meteo
+    weather API from the browser for the booking date.
+    The script is plain JavaScript in this page so it still works if the CDN
+    files in the head fragment can not be loaded.
+    @author Alexander Fendyur
+    @author Claude (AI)
+    @since 09/12/2026
+-->
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/head :: head">
+    <title id="pageTitle">Booking API Client</title>
+</head>
+<body>
+<style scoped="scoped">
+    .api-client {
+        max-width: 1100px;
+        margin: 0 auto;
+        text-align: left
+    }
+
+    .api-section {
+        border: 1px solid #c9d6e3;
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin: 12px 0;
+        background: #ffffff
+    }
+
+    .api-section h3 {
+        font-size: 1.25rem;
+        font-weight: bold;
+        margin-bottom: 8px;
+        color: #2f5f8a
+    }
+
+    .api-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 6px 0
+    }
+
+    .api-row label {
+        font-weight: bold;
+        min-width: 120px
+    }
+
+    .api-row input[type=text], .api-row input[type=number], .api-row select {
+        padding: 3px 6px;
+        border: 1px solid #aaa;
+        border-radius: 4px;
+        min-width: 200px
+    }
+
+    .api-row input.short-input {
+        min-width: 80px;
+        width: 100px
+    }
+
+    .api-client button {
+        margin: 2px
+    }
+
+    .api-field-error {
+        color: #b00020;
+        font-size: 0.9em;
+        width: 100%;
+        margin-left: 128px
+    }
+
+    .api-status {
+        display: inline-block;
+        font-weight: bold;
+        font-size: 1.1em;
+        padding: 2px 10px;
+        border-radius: 4px;
+        color: #ffffff;
+        background: #777777
+    }
+
+    .api-status.status-success {
+        background: #2e7d32
+    }
+
+    .api-status.status-client-error {
+        background: #c62828
+    }
+
+    .api-status.status-other {
+        background: #ef6c00
+    }
+
+    .api-json {
+        background: #f4f6f8;
+        border: 1px solid #dde3ea;
+        padding: 8px;
+        max-height: 320px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 0.85em
+    }
+
+    .api-table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.9em
+    }
+
+    .api-table th, .api-table td {
+        border: 1px solid #ddd;
+        padding: 3px 6px !important;
+        text-align: left
+    }
+
+    .api-table th {
+        background: #4682B4;
+        color: #ffffff
+    }
+
+    .api-table tbody tr {
+        cursor: pointer
+    }
+
+    .api-table tbody tr:hover {
+        background: #e8f0f8
+    }
+
+    .api-table td.amount {
+        text-align: right
+    }
+
+    .api-table-wrapper {
+        max-height: 360px;
+        overflow: auto
+    }
+
+    .api-details dt {
+        font-weight: bold;
+        float: left;
+        clear: left;
+        width: 140px
+    }
+
+    .api-details dd {
+        margin-left: 150px
+    }
+
+    .weather-box {
+        border-left: 5px solid #4682B4;
+        background: #eef4fa;
+        padding: 8px 12px;
+        margin-top: 8px
+    }
+
+    .weather-box.weather-unavailable {
+        border-left-color: #ef6c00;
+        background: #fff4e5
+    }
+
+    .api-hint {
+        font-size: 0.9em;
+        color: #555555
+    }
+
+    .api-token {
+        width: 100%;
+        min-height: 60px;
+        font-family: monospace;
+        font-size: 0.85em
+    }
+</style>
+<nav th:replace="fragments/navHeader :: navbar"></nav>
+
+<!-- The url of the REST service comes from Thymeleaf so it works with any context path -->
+<div class="container api-client" id="apiClient"
+     th:data-api-url="@{/api/BookingService/v1/bookings}"
+     th:data-secure-api-url="@{/apisecure/BookingService/v1/bookings}"
+     data-api-url="/api/BookingService/v1/bookings"
+     data-secure-api-url="/apisecure/BookingService/v1/bookings">
+
+    <h2 class="title is-2 has-text-centered" th:text="#{label.booking.apiclient}">Booking API Client</h2>
+    <p class="api-hint has-text-centered">
+        This page calls the booking REST services with JavaScript <code>fetch</code> and shows the HTTP status
+        code and JSON of every response. Swagger UI: <a th:href="@{/swagger-ui/index.html}" href="/swagger-ui/index.html">/swagger-ui/index.html</a>
+    </p>
+
+    <!-- Last response: status code, request and JSON -->
+    <div class="api-section" id="responseSection">
+        <h3>Last response</h3>
+        <div class="api-row">
+            <span class="api-status" id="responseStatus">-</span>
+            <code id="responseRequest">No request sent yet</code>
+        </div>
+        <p class="api-hint" id="responseMessage"></p>
+        <pre class="api-json" id="responseJson"></pre>
+    </div>
+
+    <!-- Get all -->
+    <div class="api-section">
+        <h3>Get all bookings <small>(GET /api/BookingService/v1/bookings)</small></h3>
+        <div class="api-row">
+            <button type="button" class="button is-info" id="getAllButton">Get All</button>
+            <span class="api-hint">Click a row to show that booking (Get One) with the weather forecast.</span>
+        </div>
+        <div class="api-table-wrapper">
+            <table class="api-table" id="bookingTable">
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Booking Name</th>
+                    <th>Room</th>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Group</th>
+                    <th>Equipment</th>
+                    <th>Birthday</th>
+                    <th>Total</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="bookingTableBody">
+                <tr>
+                    <td colspan="10">Click Get All to load the bookings.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Get one, with the weather forecast -->
+    <div class="api-section">
+        <h3>Get one booking <small>(GET /api/BookingService/v1/bookings/{id})</small></h3>
+        <div class="api-row">
+            <label for="getOneId">Booking ID</label>
+            <input type="number" class="short-input" id="getOneId" min="1" value="1"/>
+            <button type="button" class="button is-info" id="getOneButton">Get One</button>
+        </div>
+        <div id="bookingDetails" style="display:none">
+            <dl class="api-details" id="bookingDetailsList"></dl>
+            <div class="weather-box" id="weatherBox">Weather forecast not loaded.</div>
+        </div>
+    </div>
+
+    <!-- Add / update -->
+    <div class="api-section">
+        <h3>Add or update a booking <small>(POST /api/BookingService/v1/bookings, PUT /api/BookingService/v1/bookings/{id})</small></h3>
+        <p class="api-hint">Prices are calculated by the server. Leave fields empty or enter bad values to see the
+            400 Bad Request response with the field errors. The values are not checked in the browser.</p>
+        <form id="bookingForm" novalidate="novalidate" onsubmit="return false;">
+            <div class="api-row">
+                <label for="formId">ID (update)</label>
+                <input type="number" class="short-input" id="formId" min="1"/>
+                <span class="api-hint">Only used by Update (PUT). Use the Edit button in the table to fill the form.</span>
+            </div>
+            <div class="api-row">
+                <label for="bookingName">Booking Name</label>
+                <input type="text" id="bookingName" name="bookingName"/>
+                <span class="api-field-error" data-error-for="bookingName"></span>
+            </div>
+            <div class="api-row">
+                <label for="roomType">Room Type</label>
+                <select id="roomType" name="roomType">
+                    <option value="">-- choose a room --</option>
+                    <option th:each="currentRoomType : ${roomTypes}" th:value="${currentRoomType}"
+                            th:text="${currentRoomType}">Party Room</option>
+                </select>
+                <span class="api-field-error" data-error-for="roomType"></span>
+            </div>
+            <div class="api-row">
+                <label for="bookingDate">Booking Date</label>
+                <input type="text" id="bookingDate" name="bookingDate" placeholder="yyyy-mm-dd"/>
+                <span class="api-field-error" data-error-for="bookingDate"></span>
+            </div>
+            <div class="api-row">
+                <label for="startTime">Start Time</label>
+                <input type="text" class="short-input" id="startTime" name="startTime" placeholder="hh:mm"/>
+                <label for="endTime" style="min-width:auto">End Time</label>
+                <input type="text" class="short-input" id="endTime" name="endTime" placeholder="hh:mm"/>
+                <span class="api-field-error" data-error-for="startTime"></span>
+                <span class="api-field-error" data-error-for="endTime"></span>
+            </div>
+            <div class="api-row">
+                <label for="groupNum">Group Size</label>
+                <input type="number" class="short-input" id="groupNum" name="groupNum"/>
+                <span class="api-field-error" data-error-for="groupNum"></span>
+            </div>
+            <div class="api-row">
+                <label>Add-ons</label>
+                <label style="min-width:auto;font-weight:normal"><input type="checkbox" id="equipmentNeeded"/> Equipment needed</label>
+                <label style="min-width:auto;font-weight:normal"><input type="checkbox" id="birthday"/> Birthday (+$75)</label>
+            </div>
+            <div class="api-row">
+                <label for="phone">Phone</label>
+                <input type="text" id="phone" name="phone" placeholder="902-555-1234"/>
+                <span class="api-field-error" data-error-for="phone"></span>
+            </div>
+            <div class="api-row">
+                <label for="email">Email</label>
+                <input type="text" id="email" name="email" placeholder="name@example.com"/>
+                <span class="api-field-error" data-error-for="email"></span>
+            </div>
+            <div class="api-row">
+                <button type="button" class="button is-success" id="addButton">Add (POST)</button>
+                <button type="button" class="button is-link" id="updateButton">Update (PUT)</button>
+                <button type="button" class="button" id="sampleButton">Fill Sample</button>
+                <button type="button" class="button" id="clearButton">Clear</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Delete -->
+    <div class="api-section">
+        <h3>Delete a booking <small>(DELETE /api/BookingService/v1/bookings/{id})</small></h3>
+        <div class="api-row">
+            <label for="deleteId">Booking ID</label>
+            <input type="number" class="short-input" id="deleteId" min="1"/>
+            <button type="button" class="button is-danger" id="deleteButton">Delete</button>
+        </div>
+    </div>
+
+    <!-- OAuth secured get all -->
+    <div class="api-section">
+        <h3>OAuth secured get all <small>(GET /apisecure/BookingService/v1/bookings)</small></h3>
+        <p class="api-hint">Paste a Google ID token (for example the <code>id_token</code> from the Google OAuth 2.0
+            Playground with the <code>openid email</code> scopes). It is sent as
+            <code>Authorization: Bearer &lt;token&gt;</code>. Expected: 200 with a valid token for an allowed email,
+            401 with no token or an invalid/expired token, 403 if the email is not allowed.</p>
+        <textarea class="api-token" id="bearerToken" placeholder="Paste the Google ID token here (leave empty to see 401)"></textarea>
+        <div class="api-row">
+            <button type="button" class="button is-warning" id="secureGetAllButton">Call secured Get All</button>
+        </div>
+    </div>
+    <br/>
+</div>
+
+<!-- th:inline="none" so Thymeleaf does not process anything inside the script -->
+<script th:inline="none">
+    (function () {
+        'use strict';
+
+        //Open-Meteo weather API (called from the browser for the booking date)
+        const OPEN_METEO_BASE_URL = 'https://api.open-meteo.com/v1/forecast';
+        const WEATHER_LATITUDE = 46.3912;
+        const WEATHER_LONGITUDE = -63.7887;
+        const WEATHER_TIMEZONE = 'America/New_York';
+        const WEATHER_DAILY_FIELDS = 'temperature_2m_max,temperature_2m_min,precipitation_probability_max';
+        //Open-Meteo forecasts cover today and the next 15 days (16 days)
+        const FORECAST_MAX_DAYS_AHEAD = 15;
+        const WEATHER_TIMEOUT_MS = 10000;
+        const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+        const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+        //Text for the status codes (fetch statusText can be empty)
+        const HTTP_STATUS_TEXT = {
+            200: 'OK', 201: 'Created', 204: 'No Content', 400: 'Bad Request', 401: 'Unauthorized',
+            403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 415: 'Unsupported Media Type',
+            500: 'Internal Server Error'
+        };
+
+        //Explanation shown under the status code
+        const HTTP_STATUS_MESSAGE = {
+            200: 'Success.',
+            201: 'Created: the booking was saved (see the Location header).',
+            204: 'Success with no content (deleted, or there are no bookings).',
+            400: 'Bad Request: the data is not valid, nothing was saved. See fieldErrors.',
+            401: 'Unauthorized: no token, or the token is not a valid Google ID token (or it expired).',
+            403: 'Forbidden: the token is valid but the email is not allowed.',
+            404: 'Not Found: there is no booking with this id.'
+        };
+
+        const FORM_FIELD_IDS = ['bookingName', 'roomType', 'bookingDate', 'startTime', 'endTime', 'groupNum',
+            'phone', 'email'];
+
+        const apiClientElement = document.getElementById('apiClient');
+        const bookingApiUrl = apiClientElement.dataset.apiUrl;
+        const secureBookingApiUrl = apiClientElement.dataset.secureApiUrl;
+
+        /**
+         * Call a REST service and show the status code and JSON of the response.
+         * @param {string} method HTTP method
+         * @param {string} url Url to call
+         * @param {object} [requestBody] Object to send as JSON
+         * @param {object} [extraHeaders] Extra request headers
+         * @returns {Promise<{status:number, data:*}>} Status code and parsed JSON (null if no body)
+         */
+        async function callApi(method, url, requestBody, extraHeaders) {
+            const requestOptions = {method: method, headers: Object.assign({'Accept': 'application/json'}, extraHeaders || {})};
+            if (requestBody !== undefined) {
+                requestOptions.headers['Content-Type'] = 'application/json';
+                requestOptions.body = JSON.stringify(requestBody);
+            }
+            let response;
+            try {
+                response = await fetch(url, requestOptions);
+            } catch (networkError) {
+                showResponse(method, url, 0, null, 'Network error: ' + networkError.message, null);
+                return {status: 0, data: null};
+            }
+
+            //Read the body as text first because 204 and 401 have no JSON body
+            const responseText = await response.text();
+            let responseData = null;
+            if (responseText) {
+                try {
+                    responseData = JSON.parse(responseText);
+                } catch (parseError) {
+                    responseData = responseText;
+                }
+            }
+            const extraInfo = [];
+            const locationHeader = response.headers.get('Location');
+            if (locationHeader) {
+                extraInfo.push('Location: ' + locationHeader);
+            }
+            const authenticateHeader = response.headers.get('WWW-Authenticate');
+            if (authenticateHeader) {
+                extraInfo.push('WWW-Authenticate: ' + authenticateHeader);
+            }
+            showResponse(method, url, response.status, responseData, null, extraInfo);
+            return {status: response.status, data: responseData};
+        }
+
+        /**
+         * Show a response in the "Last response" section.
+         * @param {string} method HTTP method
+         * @param {string} url Url called
+         * @param {number} statusCode HTTP status code (0 for a network error)
+         * @param {*} responseData Parsed JSON (or text) of the response
+         * @param {string|null} errorMessage Message for a network error
+         * @param {string[]|null} extraInfo Response headers to show
+         */
+        function showResponse(method, url, statusCode, responseData, errorMessage, extraInfo) {
+            const statusElement = document.getElementById('responseStatus');
+            statusElement.textContent = statusCode === 0 ? 'No response'
+                : statusCode + ' ' + (HTTP_STATUS_TEXT[statusCode] || '');
+            statusElement.className = 'api-status ' + getStatusClass(statusCode);
+            document.getElementById('responseRequest').textContent = method + ' ' + url;
+
+            const messageParts = [];
+            if (errorMessage) {
+                messageParts.push(errorMessage);
+            } else if (HTTP_STATUS_MESSAGE[statusCode]) {
+                messageParts.push(HTTP_STATUS_MESSAGE[statusCode]);
+            }
+            (extraInfo || []).forEach(function (info) {
+                messageParts.push(info);
+            });
+            document.getElementById('responseMessage').textContent = messageParts.join('  |  ');
+            document.getElementById('responseJson').textContent = responseData === null ? '(no response body)'
+                : (typeof responseData === 'string' ? responseData : JSON.stringify(responseData, null, 2));
+        }
+
+        /**
+         * Get the css class for the colour of a status code.
+         * @param {number} statusCode HTTP status code
+         * @returns {string} Css class name
+         */
+        function getStatusClass(statusCode) {
+            if (statusCode >= 200 && statusCode < 300) {
+                return 'status-success';
+            }
+            if (statusCode >= 400 && statusCode < 500) {
+                return 'status-client-error';
+            }
+            return 'status-other';
+        }
+
+        /**
+         * Format a number as dollars, e.g. 258.75 -> $258.75.
+         * @param {number} amount Amount
+         * @returns {string} Formatted amount
+         */
+        function formatMoney(amount) {
+            return typeof amount === 'number' ? '$' + amount.toFixed(2) : '';
+        }
+
+        /**
+         * Create a table cell with text (textContent so the data is never run as html).
+         * @param {*} cellValue Value to show
+         * @param {string} [cssClass] Css class for the cell
+         * @returns {HTMLTableCellElement} The cell
+         */
+        function createCell(cellValue, cssClass) {
+            const cell = document.createElement('td');
+            cell.textContent = cellValue === null || cellValue === undefined ? '' : String(cellValue);
+            if (cssClass) {
+                cell.className = cssClass;
+            }
+            return cell;
+        }
+
+        /**
+         * Create a small button for a table row.
+         * @param {string} buttonText Text of the button
+         * @param {string} cssClass Bulma class for the colour
+         * @param {function} clickHandler Called when the button is clicked
+         * @returns {HTMLButtonElement} The button
+         */
+        function createRowButton(buttonText, cssClass, clickHandler) {
+            const rowButton = document.createElement('button');
+            rowButton.type = 'button';
+            rowButton.className = 'button is-small ' + cssClass;
+            rowButton.textContent = buttonText;
+            rowButton.addEventListener('click', function (clickEvent) {
+                //Do not also run the row click (Get One)
+                clickEvent.stopPropagation();
+                clickHandler();
+            });
+            return rowButton;
+        }
+
+        /**
+         * Get all of the bookings and show them in the table.
+         */
+        async function getAllBookings() {
+            const result = await callApi('GET', bookingApiUrl);
+            const tableBody = document.getElementById('bookingTableBody');
+            tableBody.innerHTML = '';
+            if (result.status === 200 && Array.isArray(result.data)) {
+                result.data.forEach(function (booking) {
+                    const tableRow = document.createElement('tr');
+                    tableRow.appendChild(createCell(booking.id, 'amount'));
+                    tableRow.appendChild(createCell(booking.bookingName));
+                    tableRow.appendChild(createCell(booking.roomType));
+                    tableRow.appendChild(createCell(booking.bookingDate));
+                    tableRow.appendChild(createCell(booking.startTime + ' - ' + booking.endTime));
+                    tableRow.appendChild(createCell(booking.groupNum, 'amount'));
+                    tableRow.appendChild(createCell(booking.equipmentNeeded ? 'Yes' : 'No'));
+                    tableRow.appendChild(createCell(booking.birthday ? 'Yes' : 'No'));
+                    tableRow.appendChild(createCell(formatMoney(booking.totalPrice), 'amount'));
+                    const actionCell = document.createElement('td');
+                    actionCell.appendChild(createRowButton('Edit', 'is-link', function () {
+                        fillForm(booking);
+                    }));
+                    actionCell.appendChild(createRowButton('Delete', 'is-danger', function () {
+                        document.getElementById('deleteId').value = booking.id;
+                        deleteBooking();
+                    }));
+                    tableRow.appendChild(actionCell);
+                    //Clicking a row shows that booking with the weather
+                    tableRow.addEventListener('click', function () {
+                        document.getElementById('getOneId').value = booking.id;
+                        getOneBooking();
+                    });
+                    tableBody.appendChild(tableRow);
+                });
+            } else {
+                const messageRow = document.createElement('tr');
+                const messageCell = createCell(result.status === 204 ? 'There are no bookings (204 No Content).'
+                    : 'Could not load the bookings (status ' + result.status + ').');
+                messageCell.colSpan = 10;
+                messageRow.appendChild(messageCell);
+                tableBody.appendChild(messageRow);
+            }
+        }
+
+        /**
+         * Get the booking with the id entered and show it with the weather forecast.
+         */
+        async function getOneBooking() {
+            const bookingId = document.getElementById('getOneId').value.trim();
+            const result = await callApi('GET', bookingApiUrl + '/' + encodeURIComponent(bookingId));
+            if (result.status === 200 && result.data) {
+                showBookingDetails(result.data);
+            } else {
+                document.getElementById('bookingDetails').style.display = 'none';
+            }
+        }
+
+        /**
+         * Show one booking (with its calculated prices) and load the weather for its date.
+         * @param {object} booking Booking from the REST service
+         */
+        function showBookingDetails(booking) {
+            const detailRows = [
+                ['ID', booking.id], ['Booking Name', booking.bookingName], ['Room', booking.roomType],
+                ['Date', booking.bookingDate], ['Time', booking.startTime + ' - ' + booking.endTime],
+                ['Group Size', booking.groupNum], ['Equipment', booking.equipmentNeeded ? 'Yes' : 'No'],
+                ['Birthday', booking.birthday ? 'Yes' : 'No'], ['Phone', booking.phone], ['Email', booking.email],
+                ['Base Price', formatMoney(booking.basePrice)], ['Birthday Cost', formatMoney(booking.birthdayCost)],
+                ['Tax (15%)', formatMoney(booking.tax)], ['Total Price', formatMoney(booking.totalPrice)]
+            ];
+            const detailsList = document.getElementById('bookingDetailsList');
+            detailsList.innerHTML = '';
+            detailRows.forEach(function (detailRow) {
+                const termElement = document.createElement('dt');
+                termElement.textContent = detailRow[0];
+                const valueElement = document.createElement('dd');
+                valueElement.textContent = detailRow[1] === null || detailRow[1] === undefined ? '' : String(detailRow[1]);
+                detailsList.appendChild(termElement);
+                detailsList.appendChild(valueElement);
+            });
+            document.getElementById('getOneId').value = booking.id;
+            document.getElementById('bookingDetails').style.display = 'block';
+            loadWeather(booking.bookingDate);
+        }
+
+        /**
+         * Build the Open-Meteo forecast url for one day.
+         * @param {string} bookingDate Date (yyyy-mm-dd)
+         * @returns {string} Forecast url
+         */
+        function buildForecastUrl(bookingDate) {
+            return OPEN_METEO_BASE_URL
+                + '?latitude=' + WEATHER_LATITUDE
+                + '&longitude=' + WEATHER_LONGITUDE
+                + '&daily=' + WEATHER_DAILY_FIELDS
+                + '&timezone=' + encodeURIComponent(WEATHER_TIMEZONE)
+                + '&start_date=' + bookingDate
+                + '&end_date=' + bookingDate;
+        }
+
+        /**
+         * Get the number of days from today to a date (negative for past dates).
+         * @param {string} bookingDate Date (yyyy-mm-dd)
+         * @returns {number} Days from today
+         */
+        function getDaysFromToday(bookingDate) {
+            const dateParts = bookingDate.split('-').map(Number);
+            const bookingDay = Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]);
+            const now = new Date();
+            const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+            return Math.round((bookingDay - today) / MILLISECONDS_PER_DAY);
+        }
+
+        /**
+         * Show the "forecast not available" message.
+         * @param {string} bookingDate Date of the booking
+         * @param {string} [reason] Extra reason (e.g. the Open-Meteo error)
+         */
+        function showWeatherUnavailable(bookingDate, reason) {
+            const weatherBox = document.getElementById('weatherBox');
+            weatherBox.className = 'weather-box weather-unavailable';
+            weatherBox.textContent = 'Forecast not available for ' + bookingDate
+                + ' (forecasts are only available up to 16 days ahead)' + (reason ? ' - ' + reason : '');
+        }
+
+        /**
+         * Format a weather value or "n/a" if Open-Meteo returned no value.
+         * @param {*} weatherValue Value from Open-Meteo
+         * @param {string} unit Unit to add
+         * @returns {string} Formatted value
+         */
+        function formatWeatherValue(weatherValue, unit) {
+            return weatherValue === null || weatherValue === undefined ? 'n/a' : weatherValue + ' ' + unit;
+        }
+
+        /**
+         * Call Open-Meteo for the booking date and show the high, low and the
+         * chance of precipitation. Shows a message instead if the date is too far
+         * ahead or the call fails.
+         * @param {string} bookingDate Date of the booking (yyyy-mm-dd)
+         */
+        async function loadWeather(bookingDate) {
+            const weatherBox = document.getElementById('weatherBox');
+            if (!bookingDate || !DATE_PATTERN.test(bookingDate)) {
+                showWeatherUnavailable(String(bookingDate));
+                return;
+            }
+            //No need to call Open-Meteo for a date past the forecast range
+            if (getDaysFromToday(bookingDate) > FORECAST_MAX_DAYS_AHEAD) {
+                showWeatherUnavailable(bookingDate);
+                return;
+            }
+            weatherBox.className = 'weather-box';
+            weatherBox.textContent = 'Loading the weather forecast for ' + bookingDate + '...';
+
+            const abortController = new AbortController();
+            const timeoutId = setTimeout(function () {
+                abortController.abort();
+            }, WEATHER_TIMEOUT_MS);
+            try {
+                const weatherResponse = await fetch(buildForecastUrl(bookingDate), {signal: abortController.signal});
+                const weatherData = await weatherResponse.json();
+                //Open-Meteo returns 400 with {"error":true,"reason":...} for dates out of range
+                if (!weatherResponse.ok || weatherData.error || !weatherData.daily
+                    || !weatherData.daily.time || weatherData.daily.time.length === 0) {
+                    showWeatherUnavailable(bookingDate, weatherData && weatherData.reason ? weatherData.reason : null);
+                    return;
+                }
+                const dailyWeather = weatherData.daily;
+                const units = weatherData.daily_units || {};
+                weatherBox.className = 'weather-box';
+                weatherBox.innerHTML = '';
+                const titleElement = document.createElement('strong');
+                titleElement.textContent = 'Weather forecast for ' + dailyWeather.time[0]
+                    + ' (Charlottetown area, ' + WEATHER_LATITUDE + ', ' + WEATHER_LONGITUDE + ')';
+                const valuesElement = document.createElement('div');
+                valuesElement.id = 'weatherValues';
+                valuesElement.textContent = 'High: ' + formatWeatherValue(dailyWeather.temperature_2m_max[0], units.temperature_2m_max || '°C')
+                    + '   |   Low: ' + formatWeatherValue(dailyWeather.temperature_2m_min[0], units.temperature_2m_min || '°C')
+                    + '   |   Max chance of precipitation: '
+                    + formatWeatherValue(dailyWeather.precipitation_probability_max[0], units.precipitation_probability_max || '%');
+                const sourceElement = document.createElement('small');
+                sourceElement.textContent = 'Weather data by Open-Meteo.com';
+                weatherBox.appendChild(titleElement);
+                weatherBox.appendChild(valuesElement);
+                weatherBox.appendChild(sourceElement);
+            } catch (weatherError) {
+                showWeatherUnavailable(bookingDate, 'could not reach Open-Meteo');
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
+        /**
+         * Read the form into a booking object for the REST service. Empty
+         * numbers are sent as null so the server shows the "required" message.
+         * @returns {object} Booking to send
+         */
+        function readForm() {
+            const groupNumText = document.getElementById('groupNum').value.trim();
+            return {
+                bookingName: document.getElementById('bookingName').value,
+                roomType: document.getElementById('roomType').value,
+                bookingDate: document.getElementById('bookingDate').value.trim(),
+                startTime: document.getElementById('startTime').value.trim(),
+                endTime: document.getElementById('endTime').value.trim(),
+                groupNum: groupNumText === '' ? null : Number(groupNumText),
+                equipmentNeeded: document.getElementById('equipmentNeeded').checked,
+                birthday: document.getElementById('birthday').checked,
+                phone: document.getElementById('phone').value.trim(),
+                email: document.getElementById('email').value.trim()
+            };
+        }
+
+        /**
+         * Fill the form with a booking (for an update).
+         * @param {object} booking Booking to show in the form
+         */
+        function fillForm(booking) {
+            document.getElementById('formId').value = booking.id || '';
+            FORM_FIELD_IDS.forEach(function (fieldId) {
+                const fieldValue = booking[fieldId];
+                document.getElementById(fieldId).value = fieldValue === null || fieldValue === undefined ? '' : fieldValue;
+            });
+            document.getElementById('equipmentNeeded').checked = !!booking.equipmentNeeded;
+            document.getElementById('birthday').checked = !!booking.birthday;
+            clearFieldErrors();
+            document.getElementById('bookingForm').scrollIntoView({behavior: 'smooth'});
+        }
+
+        /**
+         * Remove the field error messages from the form.
+         */
+        function clearFieldErrors() {
+            document.querySelectorAll('[data-error-for]').forEach(function (errorElement) {
+                errorElement.textContent = '';
+            });
+        }
+
+        /**
+         * Show the field errors from a 400 response under the form fields.
+         * @param {object} fieldErrors Map of field name to message
+         */
+        function showFieldErrors(fieldErrors) {
+            clearFieldErrors();
+            Object.keys(fieldErrors || {}).forEach(function (fieldName) {
+                const errorElement = document.querySelector('[data-error-for="' + fieldName + '"]');
+                if (errorElement) {
+                    errorElement.textContent = fieldErrors[fieldName];
+                }
+            });
+        }
+
+        /**
+         * Send the form to the REST service (add with POST or update with PUT)
+         * and show the saved booking or the field errors.
+         * @param {boolean} newBooking true to add, false to update
+         */
+        async function saveBooking(newBooking) {
+            const bookingId = document.getElementById('formId').value.trim();
+            if (!newBooking && bookingId === '') {
+                showResponse('PUT', bookingApiUrl + '/{id}', 0, null, 'Enter the ID of the booking to update.', null);
+                return;
+            }
+            const result = newBooking
+                ? await callApi('POST', bookingApiUrl, readForm())
+                : await callApi('PUT', bookingApiUrl + '/' + encodeURIComponent(bookingId), readForm());
+            if ((result.status === 201 || result.status === 200) && result.data) {
+                clearFieldErrors();
+                document.getElementById('formId').value = result.data.id;
+                showBookingDetails(result.data);
+            } else if (result.status === 400 && result.data) {
+                showFieldErrors(result.data.fieldErrors);
+            }
+        }
+
+        /**
+         * Delete the booking with the id entered (after the user confirms).
+         */
+        async function deleteBooking() {
+            const bookingId = document.getElementById('deleteId').value.trim();
+            if (bookingId === '' || !confirm('Delete booking #' + bookingId + '?')) {
+                return;
+            }
+            const result = await callApi('DELETE', bookingApiUrl + '/' + encodeURIComponent(bookingId));
+            if (result.status === 204) {
+                getAllBookingsKeepResponse();
+            }
+        }
+
+        /**
+         * Reload the table after a delete but keep the delete response on screen.
+         */
+        async function getAllBookingsKeepResponse() {
+            const savedStatus = document.getElementById('responseStatus').cloneNode(true);
+            const savedRequest = document.getElementById('responseRequest').textContent;
+            const savedMessage = document.getElementById('responseMessage').textContent;
+            const savedJson = document.getElementById('responseJson').textContent;
+            await getAllBookings();
+            document.getElementById('responseStatus').replaceWith(savedStatus);
+            document.getElementById('responseRequest').textContent = savedRequest;
+            document.getElementById('responseMessage').textContent = savedMessage;
+            document.getElementById('responseJson').textContent = savedJson;
+        }
+
+        /**
+         * Call the OAuth secured get all with the pasted token (if any).
+         */
+        async function secureGetAllBookings() {
+            const bearerToken = document.getElementById('bearerToken').value.trim();
+            const authorizationHeaders = bearerToken ? {'Authorization': 'Bearer ' + bearerToken} : {};
+            await callApi('GET', secureBookingApiUrl, undefined, authorizationHeaders);
+        }
+
+        /**
+         * Fill the form with a valid sample booking a week from today.
+         */
+        function fillSample() {
+            const nextWeek = new Date(Date.now() + 7 * MILLISECONDS_PER_DAY);
+            const nextWeekText = nextWeek.getFullYear() + '-' + String(nextWeek.getMonth() + 1).padStart(2, '0')
+                + '-' + String(nextWeek.getDate()).padStart(2, '0');
+            fillForm({
+                id: '', bookingName: 'API Client Test', roomType: 'Party Room', bookingDate: nextWeekText,
+                startTime: '13:00', endTime: '16:00', groupNum: 12, equipmentNeeded: false, birthday: true,
+                phone: '902-555-1234', email: 'client@example.com'
+            });
+        }
+
+        //Connect the buttons
+        document.getElementById('getAllButton').addEventListener('click', getAllBookings);
+        document.getElementById('getOneButton').addEventListener('click', getOneBooking);
+        document.getElementById('addButton').addEventListener('click', function () {
+            saveBooking(true);
+        });
+        document.getElementById('updateButton').addEventListener('click', function () {
+            saveBooking(false);
+        });
+        document.getElementById('deleteButton').addEventListener('click', deleteBooking);
+        document.getElementById('secureGetAllButton').addEventListener('click', secureGetAllBookings);
+        document.getElementById('sampleButton').addEventListener('click', fillSample);
+        document.getElementById('clearButton').addEventListener('click', function () {
+            fillForm({});
+        });
+    })();
+</script>
+
+<footer th:replace="fragments/footer :: footer"></footer>
+</body>
+</html>

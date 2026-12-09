@@ -31,6 +31,7 @@ import java.util.Optional;
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 19/11/2026
+ * @modifiedby Claude (AI) 2026-12-09 Added the API client page (sprint 4) that calls the booking REST services.
  */
 @Controller
 @RequestMapping("/booking")
@@ -42,6 +43,8 @@ public class BookingController {
     private static final String VIEW_ADD = "booking/add";
     private static final String VIEW_DETAILS = "booking/details";
     private static final String REDIRECT_LIST = "redirect:/booking";
+    //Claude (AI) 2026-12-09 View for the booking REST API client page (sprint 4)
+    private static final String VIEW_API_CLIENT = "booking/apiclient";
 
     private final BookingRepository bookingRepository;
 
@@ -223,5 +226,21 @@ public class BookingController {
             redirectAttributes.addFlashAttribute("messageError", "Could not delete booking #" + id);
         }
         return REDIRECT_LIST;
+    }
+
+    /**
+     * Show the API client page. Its JavaScript calls the booking REST services
+     * (get all, get one, add, update, delete and the OAuth secured get all) and
+     * the Open-Meteo weather API for the date of the booking shown.
+     *
+     * @return API client view
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 09/12/2026
+     */
+    //Claude (AI) 2026-12-09 Added the API client page (sprint 4)
+    @GetMapping("/apiclient")
+    public String apiClient() {
+        return VIEW_API_CLIENT;
     }
 }
