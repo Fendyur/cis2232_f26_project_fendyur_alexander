@@ -1,0 +1,4 @@
+{
+  "error": true,
+  "reason": "Invalid value for parameter 'forecast_days'. Allowed range 0 to 16."
+}

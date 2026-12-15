@@ -88,6 +88,12 @@
                     <groupId>org.junit.vintage</groupId>
                     <artifactId>junit-vintage-engine</artifactId>
                 </exclusion>
+                <!-- Claude (AI) 2026-12-16 Exclude android-json (a copy of the org.json classes used by jsonassert)
+                     so the tests use the same org.json library as the application (Open-Meteo parser tests) -->
+                <exclusion>
+                    <groupId>com.vaadin.external.google</groupId>
+                    <artifactId>android-json</artifactId>
+                </exclusion>
             </exclusions>
         </dependency>
 
