@@ -216,6 +216,8 @@ public class BookingController {
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 19/11/2026
+     * @modifiedby Claude (AI) 2026-12-15 Passes the repository to the business validation for the
+     * sprint 5 no double booking rule (operating hours are also checked there).
      */
     @PostMapping("/submit")
     public String submit(@Valid @ModelAttribute("booking") Booking booking, BindingResult bindingResult,
@@ -230,7 +232,8 @@ public class BookingController {
         }
 
         //Business validation (real date, future date on add, end after start)
-        BookingValidationBO.validateBooking(booking, newBooking, LocalDate.now(), bindingResult);
+        //Claude (AI) 2026-12-15 Also operating hours and no double booking (sprint 5), which needs the repository
+        BookingValidationBO.validateBooking(booking, newBooking, LocalDate.now(), bookingRepository, bindingResult);
 
         if (bindingResult.hasErrors()) {
             logger.info("Booking validation errors: {}", bindingResult.getErrorCount());

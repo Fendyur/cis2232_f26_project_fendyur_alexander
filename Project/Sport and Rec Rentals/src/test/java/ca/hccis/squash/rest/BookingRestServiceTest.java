@@ -45,6 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 09/12/2026
+ * @modifiedby Claude (AI) 2026-12-15 Added tests for the sprint 5 operating hours and no double
+ * booking rules (the mocked repository returns the bookings for the room and date).
  */
 class BookingRestServiceTest {
 
@@ -398,5 +400,85 @@ class BookingRestServiceTest {
                 .andExpect(jsonPath("$.status").value(404));
 
         verify(bookingRepository, never()).deleteById(anyInt());
+    }
+
+    //------------------------------------------------------------------------
+    //Claude (AI) 2026-12-15 Sprint 5 business rules through the REST service
+    //------------------------------------------------------------------------
+
+    /**
+     * Adding a booking that overlaps a booking of the same room on the same
+     * date returns 400 with the double booking message on startTime and
+     * nothing is saved.
+     *
+     * @throws Exception if the request fails
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    @Test
+    void create_overlappingSameRoom_returns400WithDoubleBookingError() throws Exception {
+        String nextWeek = LocalDate.now().plusDays(7).toString();
+        Booking existing = buildSavedBooking(2);
+        existing.setBookingDate(nextWeek);
+        existing.setStartTime("12:00");
+        existing.setEndTime("14:00");
+        when(bookingRepository.findByRoomTypeAndBookingDate("Party Room", nextWeek)).thenReturn(List.of(existing));
+
+        mockMvc.perform(post(BASE_PATH).contentType(MediaType.APPLICATION_JSON).content(buildValidBookingJson()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.startTime")
+                        .value("Party Room is already booked from 12:00 to 14:00 on " + nextWeek + " (booking #2)"));
+
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    /**
+     * Adding a booking outside the operating hours (07:00 to 09:00) returns 400
+     * with the message on startTime and nothing is saved.
+     *
+     * @throws Exception if the request fails
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    @Test
+    void create_outsideOperatingHours_returns400() throws Exception {
+        String earlyJson = buildValidBookingJson().replace("\"startTime\":\"13:00\"", "\"startTime\":\"07:00\"")
+                .replace("\"endTime\":\"16:00\"", "\"endTime\":\"09:00\"");
+
+        mockMvc.perform(post(BASE_PATH).contentType(MediaType.APPLICATION_JSON).content(earlyJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.startTime").value("Bookings must be between 08:00 and 22:00"));
+
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    /**
+     * Updating a booking without changing its times is not blocked by the
+     * saved copy of the same booking (the double booking rule skips the same id).
+     *
+     * @throws Exception if the request fails
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    @Test
+    void update_sameTimesAsSavedBooking_returns200() throws Exception {
+        Booking saved = buildSavedBooking(7);
+        when(bookingRepository.existsById(7)).thenReturn(true);
+        when(bookingRepository.findByRoomTypeAndBookingDate("Party Room", "2026-10-03")).thenReturn(List.of(saved));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        String sameTimesJson = "{\"bookingName\":\"Jane Doe\",\"roomType\":\"Party Room\","
+                + "\"bookingDate\":\"2026-10-03\",\"startTime\":\"13:00\",\"endTime\":\"16:00\",\"groupNum\":14,"
+                + "\"equipmentNeeded\":false,\"birthday\":true,\"phone\":\"902-555-1234\","
+                + "\"email\":\"jane@example.com\"}";
+
+        mockMvc.perform(put(BASE_PATH + "/7").contentType(MediaType.APPLICATION_JSON).content(sameTimesJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.groupNum").value(14));
+
+        verify(bookingRepository).save(any(Booking.class));
     }
 }

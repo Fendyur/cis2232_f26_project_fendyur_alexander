@@ -5,12 +5,18 @@ import ca.hccis.squash.repositories.BookingRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ExtendedModelMap;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -30,6 +36,7 @@ import static org.mockito.Mockito.when;
 class BookingControllerTest {
 
     private static final String VIEW_LIST = "booking/list";
+    private static final String VIEW_ADD = "booking/add";
 
     private BookingRepository bookingRepository;
     private BookingController bookingController;
@@ -146,5 +153,84 @@ class BookingControllerTest {
         assertEquals(BookingController.MAX_SEARCH_LENGTH,
                 BookingController.getSearchText("x".repeat(150)).length());
         assertEquals("1 booking found for 'Jane'", BookingController.buildSearchMessage("Jane", 1));
+    }
+
+    /**
+     * Build a valid Gym booking for a date and times (the annotation rules
+     * pass, so only the business rules are tested).
+     *
+     * @param id          ID of the booking (null for a new booking)
+     * @param bookingDate Booking date
+     * @param startTime   Start time
+     * @param endTime     End time
+     * @return Booking
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    private Booking buildGymBooking(Integer id, String bookingDate, String startTime, String endTime) {
+        Booking booking = new Booking();
+        booking.setId(id);
+        booking.setBookingName("Rovers Hockey");
+        booking.setRoomType("Gym");
+        booking.setBookingDate(bookingDate);
+        booking.setStartTime(startTime);
+        booking.setEndTime(endTime);
+        booking.setGroupNum(20);
+        booking.setPhone("902-555-4321");
+        booking.setEmail("coach@rovers.example");
+        return booking;
+    }
+
+    /**
+     * Submitting the add form for a room that is already booked at an
+     * overlapping time shows the form again with the error on the start time
+     * and nothing is saved.
+     *
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    @Test
+    void submit_overlappingBooking_showsFormWithErrorAndDoesNotSave() {
+        String nextWeek = LocalDate.now().plusDays(7).toString();
+        when(bookingRepository.findByRoomTypeAndBookingDate("Gym", nextWeek))
+                .thenReturn(List.of(buildGymBooking(2, nextWeek, "18:00", "20:00")));
+        Booking booking = buildGymBooking(null, nextWeek, "19:00", "21:00");
+        BindingResult bindingResult = new BeanPropertyBindingResult(booking, "booking");
+
+        String view = bookingController.submit(booking, bindingResult, new ExtendedModelMap(),
+                new RedirectAttributesModelMap());
+
+        assertEquals(VIEW_ADD, view);
+        assertEquals("Gym is already booked from 18:00 to 20:00 on " + nextWeek + " (booking #2)",
+                bindingResult.getFieldError("startTime").getDefaultMessage());
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    /**
+     * Submitting the edit form for a sample booking without changing its times
+     * saves it (the booking is not a double booking of itself).
+     *
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    @Test
+    void submit_editWithoutChangingTimes_saves() {
+        when(bookingRepository.existsById(2)).thenReturn(true);
+        when(bookingRepository.findByRoomTypeAndBookingDate("Gym", "2026-10-05"))
+                .thenReturn(List.of(buildGymBooking(2, "2026-10-05", "18:00", "20:00")));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        Booking booking = buildGymBooking(2, "2026-10-05", "18:00", "20:00");
+        BindingResult bindingResult = new BeanPropertyBindingResult(booking, "booking");
+
+        String view = bookingController.submit(booking, bindingResult, new ExtendedModelMap(),
+                new RedirectAttributesModelMap());
+
+        assertEquals("redirect:/booking/details/2", view);
+        assertFalse(bindingResult.hasErrors());
+        assertTrue(booking.getTotalPrice() > 0);
+        verify(bookingRepository).save(booking);
     }
 }

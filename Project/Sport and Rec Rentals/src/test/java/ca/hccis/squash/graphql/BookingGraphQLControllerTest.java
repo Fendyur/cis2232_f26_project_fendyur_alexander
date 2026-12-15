@@ -33,6 +33,8 @@ import static org.mockito.Mockito.when;
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 09/12/2026
+ * @modifiedby Claude (AI) 2026-12-15 Added a test for the sprint 5 no double booking rule in the
+ * addBooking mutation.
  */
 @ExtendWith(MockitoExtension.class)
 class BookingGraphQLControllerTest {
@@ -157,5 +159,35 @@ class BookingGraphQLControllerTest {
 
         assertEquals(1, bookingGraphQLController.bookings().size());
         assertNull(bookingGraphQLController.booking(999));
+    }
+
+    /**
+     * addBooking for a room that is already booked at an overlapping time on
+     * the date throws a validation exception with the double booking message
+     * on startTime and does not save.
+     *
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    //Claude (AI) 2026-12-15 Sprint 5 no double booking through GraphQL
+    @Test
+    void addBooking_overlapping_throwsValidationExceptionAndDoesNotSave() {
+        BookingInput input = buildValidInput();
+        Booking existing = new Booking();
+        existing.setId(3);
+        existing.setRoomType("Small Rec Room");
+        existing.setBookingDate(input.getBookingDate());
+        existing.setStartTime("11:00");
+        existing.setEndTime("13:00");
+        when(bookingRepository.findByRoomTypeAndBookingDate("Small Rec Room", input.getBookingDate()))
+                .thenReturn(List.of(existing));
+
+        BookingValidationException exception = assertThrows(BookingValidationException.class,
+                () -> bookingGraphQLController.addBooking(input));
+
+        assertEquals("Small Rec Room is already booked from 11:00 to 13:00 on " + input.getBookingDate()
+                + " (booking #3)", exception.getFieldErrors().get("startTime"));
+        verify(bookingRepository, never()).save(any(Booking.class));
     }
 }

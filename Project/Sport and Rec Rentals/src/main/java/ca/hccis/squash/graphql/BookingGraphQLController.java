@@ -98,13 +98,17 @@ public class BookingGraphQLController {
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 09/12/2026
+     * @modifiedby Claude (AI) 2026-12-15 Passes the repository so the sprint 5 operating hours and
+     * no double booking rules are checked like on the Add form.
      */
     @MutationMapping
     public Booking addBooking(@Argument BookingInput input) {
         Booking booking = input.toEntity();
 
         //Same annotation and business rules as the Add form (date today or later)
-        BindingResult bindingResult = BookingValidationBO.validateAll(booking, true, LocalDate.now(), validator);
+        //Claude (AI) 2026-12-15 The repository is used for the no double booking rule (sprint 5)
+        BindingResult bindingResult = BookingValidationBO.validateAll(booking, true, LocalDate.now(), validator,
+                bookingRepository);
         if (bindingResult.hasErrors()) {
             throw new BookingValidationException(BookingValidationBO.getFieldErrorMap(bindingResult));
         }
