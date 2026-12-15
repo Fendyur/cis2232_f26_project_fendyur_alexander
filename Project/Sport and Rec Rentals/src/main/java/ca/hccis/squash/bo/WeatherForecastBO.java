@@ -29,9 +29,9 @@ public class WeatherForecastBO {
 
     //Fixed location of the facility (same location as the booking API client page)
     public static final String FACILITY_NAME = "Sport and Rec Rentals facility";
-    public static final double FACILITY_LATITUDE = 46.3912;
-    public static final double FACILITY_LONGITUDE = -63.7887;
-    public static final String FACILITY_TIMEZONE = "America/New_York";
+    public static final double FACILITY_LATITUDE = 46.2346;
+    public static final double FACILITY_LONGITUDE = -63.1256;
+    public static final String FACILITY_TIMEZONE = "America/Halifax";
 
     //Number of days that can be asked for (Open-Meteo forecasts up to 16 days)
     public static final int MIN_FORECAST_DAYS = 1;
