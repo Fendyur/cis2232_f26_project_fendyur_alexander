@@ -1,6 +1,7 @@
 package ca.hccis.squash.bo;
 
 import ca.hccis.squash.jpa.entity.Booking;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
@@ -12,10 +13,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Unit tests for the booking price calculation. Expected values are the same
  * as the sample bookings in db/mysql/createDatabase.sql. No database is needed.
+ * <p>
+ * Sprint 5 required unit tests (two for the calculation) are in this class:
+ * calculatePricesMatchesSampleRowJaneDoe (1 of 4) and
+ * calculatePricesRoomOnlyMatchesSampleRowBookClub (2 of 4). The two REST API
+ * tests (3 and 4 of 4) are in BookingRestServiceTest. The other tests are
+ * extra.
  *
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 19/11/2026
+ * @modifiedby Claude (AI) 2026-12-15 Labelled the sprint 5 required calculation tests (1 and 2
+ * of 4) and added the room only test.
  */
 class BookingBOTest {
 
@@ -80,20 +89,46 @@ class BookingBOTest {
     }
 
     /**
-     * Sample row 1 (Jane Doe, Party Room, birthday, no equipment):
-     * 150.00 / 75.00 / 33.75 / 258.75.
+     * Sprint 5 required unit test 1 of 4 (calculation): a Party Room with the
+     * birthday add-on is priced 150.00 room + 75.00 birthday + 33.75 tax (15%
+     * of 225.00) = 258.75 total. Same as sample row 1 (Jane Doe, Party Room,
+     * birthday, no equipment).
      *
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 19/11/2026
+     * @modifiedby Claude (AI) 2026-12-15 Labelled as sprint 5 required unit test 1 of 4.
      */
+    //Claude (AI) 2026-12-15 Sprint 5 required test 1/4
     @Test
+    @DisplayName("Sprint 5 required test 1/4 (calculation): Party Room + birthday = 150 + 75 + 33.75 tax = 258.75")
     void calculatePricesMatchesSampleRowJaneDoe() {
         Booking booking = BookingBO.calculatePrices(buildBooking("Party Room", true, false));
         assertEquals(150.00, booking.getBasePrice(), DELTA);
         assertEquals(75.00, booking.getBirthdayCost(), DELTA);
         assertEquals(33.75, booking.getTax(), DELTA);
         assertEquals(258.75, booking.getTotalPrice(), DELTA);
+    }
+
+    /**
+     * Sprint 5 required unit test 2 of 4 (calculation): a room only booking
+     * (no birthday, no equipment) is the room price plus 15% tax: Small Rec
+     * Room 60.00 + 0.00 birthday + 9.00 tax = 69.00 total. Same as sample row 3
+     * (Book Club).
+     *
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    //Claude (AI) 2026-12-15 Sprint 5 required test 2/4
+    @Test
+    @DisplayName("Sprint 5 required test 2/4 (calculation): Small Rec Room only = 60 + 9 tax = 69.00")
+    void calculatePricesRoomOnlyMatchesSampleRowBookClub() {
+        Booking booking = BookingBO.calculatePrices(buildBooking("Small Rec Room", false, false));
+        assertEquals(60.00, booking.getBasePrice(), DELTA);
+        assertEquals(0.00, booking.getBirthdayCost(), DELTA);
+        assertEquals(9.00, booking.getTax(), DELTA);
+        assertEquals(69.00, booking.getTotalPrice(), DELTA);
     }
 
     /**

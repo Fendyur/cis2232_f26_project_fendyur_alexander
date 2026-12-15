@@ -6,6 +6,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -41,12 +42,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * (JSON conversion, status codes, error bodies) without starting the
  * application, the security filters or a database. The repository is a
  * Mockito mock and the real Bean Validation validator is used.
+ * <p>
+ * Sprint 5 required unit tests (two for the REST API) are in this class:
+ * create_valid_returns201WithLocationAndCalculatedTotal (3 of 4) and
+ * create_invalid_returns400WithFieldErrorsAndDoesNotSave (4 of 4). The two
+ * calculation tests (1 and 2 of 4) are in BookingBOTest. The other tests are
+ * extra.
  *
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 09/12/2026
  * @modifiedby Claude (AI) 2026-12-15 Added tests for the sprint 5 operating hours and no double
- * booking rules (the mocked repository returns the bookings for the room and date).
+ * booking rules (the mocked repository returns the bookings for the room and date) and
+ * labelled the sprint 5 required REST API tests (3 and 4 of 4).
  */
 class BookingRestServiceTest {
 
@@ -218,16 +226,22 @@ class BookingRestServiceTest {
     }
 
     /**
-     * Adding a valid booking returns 201 with a Location header, ignores the
-     * client id and prices, and saves the calculated prices (Party Room 150 +
-     * birthday 75 = 225, tax 33.75, total 258.75).
+     * Sprint 5 required unit test 3 of 4 (REST API): POSTing a valid booking
+     * returns 201 Created with a Location header, ignores the client id and
+     * prices, checks the room is free (no double booking) and saves the
+     * calculated prices (Party Room 150 + birthday 75 = 225, tax 33.75, total
+     * 258.75).
      *
      * @throws Exception if the request fails
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 09/12/2026
+     * @modifiedby Claude (AI) 2026-12-15 Labelled as sprint 5 required unit test 3 of 4 and checks
+     * that the double booking lookup was done.
      */
+    //Claude (AI) 2026-12-15 Sprint 5 required test 3/4
     @Test
+    @DisplayName("Sprint 5 required test 3/4 (REST API): valid POST returns 201 with the calculated total 258.75")
     void create_valid_returns201WithLocationAndCalculatedTotal() throws Exception {
         //Remember the id and total the service passed to save (before the "database" sets the id)
         Integer[] idPassedToSave = new Integer[1];
@@ -253,18 +267,25 @@ class BookingRestServiceTest {
         verify(bookingRepository).save(any(Booking.class));
         assertNull(idPassedToSave[0]);
         assertEquals(258.75, totalPassedToSave[0]);
+
+        //Claude (AI) 2026-12-15 The sprint 5 no double booking rule looked up the room and date
+        verify(bookingRepository).findByRoomTypeAndBookingDate("Party Room", LocalDate.now().plusDays(7).toString());
     }
 
     /**
-     * Adding an invalid booking returns 400 with the field errors from the
-     * annotations and the business rules, and nothing is saved.
+     * Sprint 5 required unit test 4 of 4 (REST API): POSTing an invalid booking
+     * returns 400 Bad Request with the field errors from the annotations and
+     * the business rules, and nothing is saved.
      *
      * @throws Exception if the request fails
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 09/12/2026
+     * @modifiedby Claude (AI) 2026-12-15 Labelled as sprint 5 required unit test 4 of 4.
      */
+    //Claude (AI) 2026-12-15 Sprint 5 required test 4/4
     @Test
+    @DisplayName("Sprint 5 required test 4/4 (REST API): invalid POST returns 400 with field errors and is not saved")
     void create_invalid_returns400WithFieldErrorsAndDoesNotSave() throws Exception {
         String yesterday = LocalDate.now().minusDays(1).toString();
         String invalidJson = "{\"bookingName\":\"\",\"roomType\":\"Ballroom\",\"bookingDate\":\"" + yesterday
