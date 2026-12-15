@@ -117,6 +117,7 @@ Spring MVC crud for the `booking` table using Spring Data JPA and Spring Validat
 - Formats: date `yyyy-mm-dd`, times `hh:mm` (24 hour), phone 10 digits (e.g. `902-555-1234`), valid email.
 - The booking date must be a real date. A new booking must be for today or later; an existing booking can be edited with any date.
 - The end time must be after the start time.
+- Bookings must be between 08:00 and 22:00, and a room can not be double booked (see Sprint 5). <!-- Claude (AI) 2026-12-15 added the sprint 5 rules -->
 
 <!-- Claude (AI) 2026-12-09 Added the web services section (sprint 4) -->
 ### Sprint 4 – Web Services
@@ -214,3 +215,61 @@ Open-Meteo forecast. Variables: `{{baseUrl}}` (`http://localhost:8080`), `{{goog
 **Unit tests** (`mvn test`): `BookingRestServiceTest` (MockMvc with a mocked repository: 200/204/404/400/201
 responses, field errors, nothing saved when invalid, price calculation), `BookingSecureRestServiceTest` and
 `BookingGraphQLControllerTest`.
+
+<!-- Claude (AI) 2026-12-15 Added the review and testing section (sprint 5) -->
+### Sprint 5 – Review and Testing
+
+**Search by booking name** (a field other than id)
+- Booking list page: type part of a booking name and click **Search** (not case sensitive, e.g. `ella`
+  finds "Ella Pineau"). The search text stays in the box and a message shows
+  "N bookings found for '<text>'" or "No bookings found for '<text>'". **Clear** (or a blank search) shows
+  all bookings.
+- URL: `GET /booking?bookingName=<text>` (e.g. `http://localhost:8080/booking?bookingName=pineau`).
+- Repository method (Spring Data JPA query derivation) in `BookingRepository`:
+  `findByBookingNameContainingIgnoreCaseOrderByBookingDateAscStartTimeAscIdAsc(String bookingName)`,
+  used by `BookingController.list`.
+
+**Business rules** (in `BookingValidationBO`, enforced on add and edit by the MVC form, the REST service and
+the GraphQL `addBooking` mutation)
+
+| Rule | Field | Message |
+|------|-------|---------|
+| The booking date must be a real date (e.g. not 2027-02-30) | bookingDate | Booking date must be a real date (yyyy-mm-dd) |
+| A new booking must be for today or later (an edit can keep a past date) | bookingDate | Booking date can not be in the past for a new booking |
+| The end time must be after the start time | endTime | End time must be after the start time |
+| Operating hours: start at or after 08:00 and end at or before 22:00 (`OPENING_TIME`, `CLOSING_TIME`) | startTime / endTime | Bookings must be between 08:00 and 22:00 |
+| No double booking: the same room can not be booked for overlapping times on the same date | startTime | e.g. Gym is already booked from 18:00 to 20:00 on 2026-10-05 (booking #2) |
+
+Two bookings overlap when new start < existing end **and** new end > existing start, so back to back bookings
+(10:00-12:00 then 12:00-14:00) are allowed. When a booking is edited it is not compared with itself (same id).
+The bookings for the room and date are found with the repository method
+`findByRoomTypeAndBookingDate(String roomType, String bookingDate)`; the overlap check itself
+(`findOverlappingBooking` / `validateNoDoubleBooking`) works on a list so it is unit tested without a database.
+The REST service returns the errors as 400 `fieldErrors` and GraphQL as an error with `fieldErrors` in its
+extensions. All 195 sample bookings in `createDatabase.sql` were checked and already follow both new rules,
+so no sample rows were changed.
+
+**The four required unit tests** (`mvn test`; each has a javadoc and `@DisplayName` starting with
+"Sprint 5 required test n/4")
+
+| # | Type | Class#method | What it checks |
+|---|------|--------------|----------------|
+| 1 | Calculation | `BookingBOTest#calculatePricesMatchesSampleRowJaneDoe` | Party Room + birthday: 150.00 + 75.00 + 33.75 tax = 258.75 |
+| 2 | Calculation | `BookingBOTest#calculatePricesRoomOnlyMatchesSampleRowBookClub` | Room only: Small Rec Room 60.00 + 9.00 tax = 69.00 |
+| 3 | REST API | `BookingRestServiceTest#create_valid_returns201WithLocationAndCalculatedTotal` | Valid POST: 201, Location header, calculated total 258.75 |
+| 4 | REST API | `BookingRestServiceTest#create_invalid_returns400WithFieldErrorsAndDoesNotSave` | Invalid POST: 400 with field errors, nothing saved |
+
+The other tests are kept as extra tests, including the new ones for sprint 5: operating hours, overlap
+(back to back allowed, edit does not clash with itself) in `BookingValidationBOTest`, double booking / operating
+hours through REST in `BookingRestServiceTest` and GraphQL in `BookingGraphQLControllerTest`, and the search
+and form submit in `BookingControllerTest`.
+
+**Formatting**
+- List: Add button and the search form on their own lines, aligned search box and buttons, readable column
+  headers (Total Price, Actions) with a divider line, totals as `$0.00` right aligned, Yes/No for equipment and
+  birthday, dates/times/buttons kept on one line, consistent small Details / Edit / Delete buttons.
+- Add/edit: labels lined up with inputs of the same width, help text for the date and time formats and the
+  operating hours / double booking rules, each error shown in red under its field, Submit and Back buttons side
+  by side. The time pickers show 08:00-22:00 (`min`/`max`); the server still checks every rule.
+- The booking pages still render and work if the CDN styles and scripts (Bulma, Font Awesome, jQuery) are
+  blocked.

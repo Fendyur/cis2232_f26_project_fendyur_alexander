@@ -34,6 +34,9 @@ CREATE TABLE booking (
 );
 
 -- Sample data. tax = 15% of (basePrice + birthdayCost), totalPrice = basePrice + birthdayCost + tax
+-- Claude (AI) 2026-12-15 Sprint 5: all 195 sample bookings were checked against the new business rules
+-- (operating hours 08:00 to 22:00 and no overlapping bookings for the same room on the same date) and all
+-- of them pass, so no rows were changed. Keep new sample rows inside these rules so they can be edited.
 INSERT INTO booking
 (groupNum, isBirthday, equipmentNeeded, roomType, bookingDate, startTime, endTime,
  bookingName, phone, email, basePrice, tax, totalPrice, birthdayCost)

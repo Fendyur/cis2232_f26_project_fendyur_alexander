@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
@@ -32,6 +33,7 @@ import java.util.Optional;
  * @author Claude (AI)
  * @since 19/11/2026
  * @modifiedby Claude (AI) 2026-12-09 Added the API client page (sprint 4) that calls the booking REST services.
+ * @modifiedby Claude (AI) 2026-12-15 Added the search by booking name on the list page (sprint 5).
  */
 @Controller
 @RequestMapping("/booking")
@@ -45,6 +47,12 @@ public class BookingController {
     private static final String REDIRECT_LIST = "redirect:/booking";
     //Claude (AI) 2026-12-09 View for the booking REST API client page (sprint 4)
     private static final String VIEW_API_CLIENT = "booking/apiclient";
+
+    //Claude (AI) 2026-12-15 Request parameter and model attributes for the booking name search (sprint 5)
+    public static final String PARAM_BOOKING_NAME = "bookingName";
+    public static final String MODEL_SEARCH_BOOKING_NAME = "searchBookingName";
+    public static final String MODEL_SEARCH_MESSAGE = "searchMessage";
+    public static final int MAX_SEARCH_LENGTH = 100;
 
     private final BookingRepository bookingRepository;
 
@@ -76,20 +84,85 @@ public class BookingController {
     }
 
     /**
-     * Show the list of all bookings sorted by date and start time.
+     * Show the list of bookings sorted by date and start time. When a booking
+     * name is entered in the search box (GET /booking?bookingName=smith) only
+     * the bookings whose name contains the text (not case sensitive) are shown,
+     * using the repository method
+     * findByBookingNameContainingIgnoreCaseOrderByBookingDateAscStartTimeAscIdAsc,
+     * with a message saying how many were found. A blank search shows all of
+     * the bookings.
      *
-     * @param model Model for the view
+     * @param bookingName Text to search for in the booking name (optional)
+     * @param model       Model for the view
      * @return Booking list view
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 19/11/2026
+     * @modifiedby Claude (AI) 2026-12-15 Added the search by booking name (sprint 5).
      */
     @GetMapping("")
-    public String list(Model model) {
-        List<Booking> bookings = bookingRepository.findAllByOrderByBookingDateAscStartTimeAscIdAsc();
-        logger.info("Booking list: {} bookings", bookings.size());
+    public String list(@RequestParam(name = PARAM_BOOKING_NAME, required = false) String bookingName,
+                       Model model) {
+
+        //Claude (AI) 2026-12-15 Input: the search text without leading/trailing spaces (null = no search)
+        String searchText = getSearchText(bookingName);
+
+        List<Booking> bookings;
+        if (searchText == null) {
+            bookings = bookingRepository.findAllByOrderByBookingDateAscStartTimeAscIdAsc();
+            logger.info("Booking list: {} bookings", bookings.size());
+        } else {
+            //Claude (AI) 2026-12-15 Sprint 5 search using the repository query derivation method
+            bookings = bookingRepository.findByBookingNameContainingIgnoreCaseOrderByBookingDateAscStartTimeAscIdAsc(
+                    searchText);
+            logger.info("Booking search for '{}': {} bookings", searchText, bookings.size());
+            model.addAttribute(MODEL_SEARCH_MESSAGE, buildSearchMessage(searchText, bookings.size()));
+        }
+
+        //Output: the bookings and the search text (so it stays in the search box)
         model.addAttribute("bookings", bookings);
+        model.addAttribute(MODEL_SEARCH_BOOKING_NAME, searchText == null ? "" : searchText);
         return VIEW_LIST;
+    }
+
+    /**
+     * Clean up the search text entered on the list page: remove the spaces at
+     * the start and end and cut it to the longest booking name allowed.
+     *
+     * @param bookingName Search text from the request (can be null)
+     * @return Cleaned search text, or null if nothing was entered
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    public static String getSearchText(String bookingName) {
+        if (bookingName == null || bookingName.isBlank()) {
+            return null;
+        }
+        String searchText = bookingName.trim();
+        //A booking name can not be longer than this so a longer search can not match anything
+        if (searchText.length() > MAX_SEARCH_LENGTH) {
+            searchText = searchText.substring(0, MAX_SEARCH_LENGTH);
+        }
+        return searchText;
+    }
+
+    /**
+     * Build the message shown above the list after a search, e.g.
+     * "3 bookings found for 'smith'" or "No bookings found for 'xyz'".
+     *
+     * @param searchText  Text that was searched for
+     * @param resultCount Number of bookings found
+     * @return Message for the list page (shown with th:text so it is escaped)
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 15/12/2026
+     */
+    public static String buildSearchMessage(String searchText, int resultCount) {
+        if (resultCount == 0) {
+            return "No bookings found for '" + searchText + "'";
+        }
+        return resultCount + (resultCount == 1 ? " booking" : " bookings") + " found for '" + searchText + "'";
     }
 
     /**
@@ -143,6 +216,8 @@ public class BookingController {
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 19/11/2026
+     * @modifiedby Claude (AI) 2026-12-15 Passes the repository to the business validation for the
+     * sprint 5 no double booking rule (operating hours are also checked there).
      */
     @PostMapping("/submit")
     public String submit(@Valid @ModelAttribute("booking") Booking booking, BindingResult bindingResult,
@@ -157,7 +232,8 @@ public class BookingController {
         }
 
         //Business validation (real date, future date on add, end after start)
-        BookingValidationBO.validateBooking(booking, newBooking, LocalDate.now(), bindingResult);
+        //Claude (AI) 2026-12-15 Also operating hours and no double booking (sprint 5), which needs the repository
+        BookingValidationBO.validateBooking(booking, newBooking, LocalDate.now(), bookingRepository, bindingResult);
 
         if (bindingResult.hasErrors()) {
             logger.info("Booking validation errors: {}", bindingResult.getErrorCount());

@@ -54,6 +54,8 @@ import java.util.List;
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 09/12/2026
+ * @modifiedby Claude (AI) 2026-12-15 Add and update also check the sprint 5 operating hours and
+ * no double booking rules (400 with the error on startTime/endTime).
  */
 @RestController
 @RequestMapping(BookingRestService.BASE_PATH)
@@ -154,8 +156,9 @@ public class BookingRestService {
      */
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Add a booking",
-            description = "Validates the booking (same rules as the Add form: the date must be today or later and "
-                    + "the end time after the start time), calculates the prices and saves it. "
+            description = "Validates the booking (same rules as the Add form: the date must be today or later, "
+                    + "the end time after the start time, the times between 08:00 and 22:00 and the room not "
+                    + "already booked at an overlapping time on the date), calculates the prices and saves it. "
                     + "Any id or prices in the request are ignored.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
                     content = @Content(schema = @Schema(implementation = Booking.class),
@@ -200,7 +203,8 @@ public class BookingRestService {
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Update a booking",
-            description = "Validates the booking (same rules as the Edit form: any real date), recalculates the "
+            description = "Validates the booking (same rules as the Edit form: any real date, times between "
+                    + "08:00 and 22:00 and no overlap with another booking of the room), recalculates the "
                     + "prices and saves it. The id in the path is used; prices in the request are ignored.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
                     content = @Content(schema = @Schema(implementation = Booking.class),
@@ -300,9 +304,13 @@ public class BookingRestService {
      * @author Alexander Fendyur
      * @author Claude (AI)
      * @since 09/12/2026
+     * @modifiedby Claude (AI) 2026-12-15 Passes the repository so the sprint 5 no double booking
+     * rule is checked (operating hours are checked by the business validation too).
      */
     private void validateOrThrow(Booking booking, boolean newBooking) {
-        BindingResult bindingResult = BookingValidationBO.validateAll(booking, newBooking, LocalDate.now(), validator);
+        //Claude (AI) 2026-12-15 The repository is used for the no double booking rule (sprint 5)
+        BindingResult bindingResult = BookingValidationBO.validateAll(booking, newBooking, LocalDate.now(), validator,
+                bookingRepository);
         if (bindingResult.hasErrors()) {
             logger.info("REST booking validation errors: {}", bindingResult.getErrorCount());
             throw new BookingValidationException(BookingValidationBO.getFieldErrorMap(bindingResult));
