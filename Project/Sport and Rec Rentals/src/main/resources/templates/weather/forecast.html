@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<!--
+    Weather page (main menu > Weather, Open-Meteo API assignment). Shows the daily forecast for the
+    Sport and Rec Rentals facility from the Open-Meteo forecast API. The API is called from Java on the
+    server (WeatherController > OpenMeteoService > OpenMeteoForecastParser / WeatherForecastBO), not from
+    the browser. The user enters the number of days (1 to 16, default 7). The page shows the location,
+    a summary (warmest, coldest and wettest day, average high, rainy days) and a table with one row per
+    day. A validation error is shown under the field; an Open-Meteo problem shows a friendly message.
+    The page does not need the CDN styles or scripts (the layout is in the scoped styles below).
+    @author Alexander Fendyur
+    @author Claude (AI)
+    @since 16/12/2026
+-->
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/head :: head}">
+    <title id="pageTitle">Weather</title>
+</head>
+<body>
+<style scoped="scoped">
+    /* White panels on the steel blue page (same idea as the home page panels) */
+    .weather-panel {
+        max-width: 1100px;
+        margin: 16px auto;
+        padding: 16px 24px;
+        background-color: #FFF;
+        border-radius: 12px;
+        text-align: center;
+        color: #333
+    }
+
+    .weather-panel .title {
+        color: #1F4260 !important
+    }
+
+    .weather-location {
+        font-weight: bold;
+        font-size: 1.15em;
+        color: #1F4260
+    }
+
+    .weather-note {
+        color: #555;
+        margin: 4px 0
+    }
+
+    .weather-form {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 8px
+    }
+
+    .weather-form label {
+        font-weight: bold;
+        margin: 0
+    }
+
+    .weather-form input[type=number] {
+        width: 80px;
+        height: 32px;
+        padding: 4px 6px;
+        border: 1px solid #b5b5b5;
+        border-radius: 4px
+    }
+
+    .weather-form button {
+        margin: 0 !important;
+        height: 32px;
+        padding: 0 14px;
+        border: 1px solid #4682B4;
+        border-radius: 4px;
+        background-color: #4682B4;
+        color: #FFF;
+        cursor: pointer
+    }
+
+    .weather-form button:hover, .weather-form button:focus {
+        background-color: #1F4260;
+        border-color: #1F4260
+    }
+
+    .cd {
+        color: #C00 !important;
+        font-weight: bold;
+        margin-top: 6px
+    }
+
+    .weather-error {
+        max-width: 760px;
+        margin: 16px auto;
+        padding: 12px 16px;
+        background-color: #FFF4F4;
+        border: 2px solid #C00;
+        border-radius: 8px;
+        color: #900 !important;
+        font-weight: bold
+    }
+
+    /* Summary: label / value pairs in a small grid */
+    .weather-summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 10px;
+        text-align: left
+    }
+
+    .weather-summary div {
+        padding: 8px 12px;
+        border-left: 4px solid #4682B4;
+        background-color: #F2F6FA;
+        border-radius: 4px
+    }
+
+    .weather-summary dt {
+        font-weight: bold;
+        color: #1F4260
+    }
+
+    .weather-summary dd {
+        margin: 2px 0 0 0
+    }
+
+    .weather-table-wrapper {
+        overflow-x: auto
+    }
+
+    .weather-table {
+        border-collapse: collapse;
+        margin: 0 auto
+    }
+
+    .weather-table th, .weather-table td {
+        padding: 4px 10px !important;
+        text-align: left;
+        vertical-align: middle
+    }
+
+    .weather-table thead th {
+        border-bottom: 2px solid #4682B4;
+        white-space: nowrap;
+        color: #1F4260
+    }
+
+    .weather-table td.amount, .weather-table th.amount {
+        text-align: right
+    }
+
+    .weather-table td.nowrap {
+        white-space: nowrap
+    }
+
+    .weather-table td.weather-text {
+        min-width: 150px
+    }
+
+    .weather-table tbody tr:nth-child(odd) {
+        background-color: #F2F6FA
+    }
+
+    .weather-attribution {
+        margin: 8px 0 0 0;
+        text-align: center;
+        font-size: 0.9em
+    }
+
+    .weather-attribution a {
+        color: #1F4260;
+        text-decoration: underline
+    }
+</style>
+<nav th:replace="~{fragments/navHeader :: navbar}"></nav>
+
+<div class="container has-text-centered">
+    <h2 class="title is-2" th:text="#{label.weather.title}">Weather Forecast</h2>
+
+    <!-- Location (fixed facility location) and the number of days form -->
+    <div class="weather-panel" id="weatherLocationPanel">
+        <p class="weather-location" id="weatherLocation" th:text="${locationName}">Sport and Rec Rentals facility</p>
+        <p class="weather-note" id="weatherCoordinates"
+           th:text="'Latitude ' + ${latitude} + ', longitude ' + ${longitude} + ' (' + ${timezone} + ')'">
+            Latitude 46.3912, longitude -63.7887 (America/New_York)</p>
+        <p class="weather-note" id="weatherGridPoint" th:if="${forecast != null and forecast.gridLatitude != null}"
+           th:text="'Open-Meteo grid point ' + ${forecast.gridLatitude} + ', ' + ${forecast.gridLongitude}
+                    + (${forecast.elevation != null} ? ', elevation ' + ${#numbers.formatDecimal(forecast.elevation, 1, 0)} + ' m' : '')
+                    + (${not #strings.isEmpty(forecast.timezoneAbbreviation)} ? ', times in ' + ${forecast.timezoneAbbreviation} : '')">
+            Open-Meteo grid point 46.38, -63.78, elevation 22 m, times in EST</p>
+
+        <!-- th:object on the wrapper so the field error can be shown under the form -->
+        <div th:object="${weatherForm}">
+        <form th:action="@{/weather}" action="/weather" method="get" class="weather-form" id="weatherForm">
+            <label for="forecastDays" th:text="#{label.weather.days}">Number of days (1-16):</label>
+            <input type="number" id="forecastDays" th:field="*{forecastDays}"
+                   th:min="${minForecastDays}" th:max="${maxForecastDays}" min="1" max="16" step="1"/>
+            <button type="submit" id="showForecastButton" th:text="#{label.weather.show}">Show forecast</button>
+        </form>
+        <p class="cd" id="forecastDaysError" th:if="${#fields.hasErrors('forecastDays')}"
+           th:errors="*{forecastDays}">Number of days must be between 1 and 16</p>
+        </div>
+    </div>
+
+    <!-- Friendly message when Open-Meteo can not be reached or returns an error -->
+    <p class="weather-error" id="weatherError" th:if="${not #strings.isEmpty(weatherError)}" th:text="${weatherError}">
+        The weather service (Open-Meteo) could not be reached. Please try again later.</p>
+
+    <th:block th:if="${forecast != null}">
+        <!-- Summary of the forecast days (calculated by WeatherForecastBO.calculateSummary) -->
+        <div class="weather-panel" id="weatherSummaryPanel">
+            <h3 class="title is-4"
+                th:text="#{label.weather.summary} + ' (' + ${forecast.summary.dayCount} + (${forecast.summary.dayCount == 1} ? ' day)' : ' days)')">
+                Summary (7 days)</h3>
+            <dl class="weather-summary">
+                <div id="summaryWarmest">
+                    <dt th:text="#{label.weather.warmest}">Warmest day</dt>
+                    <dd th:if="${forecast.summary.warmestDay != null}"
+                        th:text="${forecast.summary.warmestDay.dateText} + ', high '
+                                 + ${#numbers.formatDecimal(forecast.summary.warmestDay.maxTemp, 1, 1)} + ${forecast.temperatureUnit}">
+                        Thu Dec 17, high 4.1°C</dd>
+                    <dd th:if="${forecast.summary.warmestDay == null}">Not available</dd>
+                </div>
+                <div id="summaryColdest">
+                    <dt th:text="#{label.weather.coldest}">Coldest day</dt>
+                    <dd th:if="${forecast.summary.coldestDay != null}"
+                        th:text="${forecast.summary.coldestDay.dateText} + ', low '
+                                 + ${#numbers.formatDecimal(forecast.summary.coldestDay.minTemp, 1, 1)} + ${forecast.temperatureUnit}">
+                        Sun Dec 20, low -12.3°C</dd>
+                    <dd th:if="${forecast.summary.coldestDay == null}">Not available</dd>
+                </div>
+                <div id="summaryWettest">
+                    <dt th:text="#{label.weather.wettest}">Wettest day</dt>
+                    <dd th:if="${forecast.summary.wettestDay != null}"
+                        th:text="${forecast.summary.wettestDay.dateText}
+                                 + (${forecast.summary.wettestDay.precipitationProbability != null} ? ', ' + ${forecast.summary.wettestDay.precipitationProbability} + ${forecast.precipitationProbabilityUnit} + ' chance' : '')
+                                 + (${forecast.summary.wettestDay.precipitationSum != null} ? ', ' + ${#numbers.formatDecimal(forecast.summary.wettestDay.precipitationSum, 1, 1)} + ' ' + ${forecast.precipitationUnit} : '')">
+                        Fri Dec 18, 90% chance, 14.2 mm</dd>
+                    <dd th:if="${forecast.summary.wettestDay == null}">No precipitation expected</dd>
+                </div>
+                <div id="summaryAverageHigh">
+                    <dt th:text="#{label.weather.average.high}">Average high</dt>
+                    <dd th:text="${forecast.summary.averageHigh != null} ? ${#numbers.formatDecimal(forecast.summary.averageHigh, 1, 1)} + ${forecast.temperatureUnit} : 'Not available'">
+                        -1.4°C</dd>
+                </div>
+                <div id="summaryRainyDays">
+                    <dt th:text="#{label.weather.rainy.days(${forecast.summary.rainyDayThreshold})}">Days with 50% or more chance of precipitation</dt>
+                    <dd th:text="${forecast.summary.rainyDayCount} + ' of ' + ${forecast.summary.dayCount}">3 of 7</dd>
+                </div>
+                <div id="summaryTotalPrecipitation">
+                    <dt th:text="#{label.weather.total.precipitation}">Total precipitation</dt>
+                    <dd th:text="${#numbers.formatDecimal(forecast.summary.totalPrecipitation, 1, 1)} + ' ' + ${forecast.precipitationUnit}">
+                        25.6 mm</dd>
+                </div>
+            </dl>
+        </div>
+
+        <!-- One row per forecast day (built from the parallel daily arrays) -->
+        <div class="weather-panel" id="weatherDailyPanel">
+            <h3 class="title is-4" th:text="#{label.weather.daily}">Daily Forecast</h3>
+            <div class="weather-table-wrapper">
+                <table id="weatherTable" class="weather-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Weather</th>
+                        <th scope="col" class="amount" th:text="'High / Low (' + ${forecast.temperatureUnit} + ')'">High / Low (°C)</th>
+                        <th scope="col" class="amount">Chance of rain</th>
+                        <th scope="col" class="amount" th:text="'Precip. (' + ${forecast.precipitationUnit} + ')'">Precip. (mm)</th>
+                        <th scope="col" class="amount" th:text="'Max wind (' + ${forecast.windSpeedUnit} + ')'">Max wind (km/h)</th>
+                        <th scope="col">Sunrise</th>
+                        <th scope="col">Sunset</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="day : ${forecast.days}" class="weather-day">
+                        <td class="nowrap" th:text="${day.dateText}">Wed Dec 16</td>
+                        <td class="weather-text" th:text="${day.weatherDescription}">Overcast</td>
+                        <td class="amount nowrap"
+                            th:text="(${day.maxTemp != null} ? ${#numbers.formatDecimal(day.maxTemp, 1, 1)} + ${forecast.temperatureUnit} : 'n/a')
+                                     + ' / ' + (${day.minTemp != null} ? ${#numbers.formatDecimal(day.minTemp, 1, 1)} + ${forecast.temperatureUnit} : 'n/a')">
+                            1.2°C / -4.5°C</td>
+                        <td class="amount"
+                            th:text="${day.precipitationProbability != null} ? ${day.precipitationProbability} + ${forecast.precipitationProbabilityUnit} : 'n/a'">
+                            20%</td>
+                        <td class="amount"
+                            th:text="${day.precipitationSum != null} ? ${#numbers.formatDecimal(day.precipitationSum, 1, 1)} : 'n/a'">
+                            0.0</td>
+                        <td class="amount"
+                            th:text="${day.windSpeedMax != null} ? ${#numbers.formatDecimal(day.windSpeedMax, 1, 1)} : 'n/a'">
+                            24.5</td>
+                        <td class="nowrap" th:text="${#strings.isEmpty(day.sunriseText)} ? 'n/a' : ${day.sunriseText}">7:58 AM</td>
+                        <td class="nowrap" th:text="${#strings.isEmpty(day.sunsetText)} ? 'n/a' : ${day.sunsetText}">4:14 PM</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="weather-note" th:text="#{label.weather.note}">
+                Weather is shown as text from the WMO weather code. n/a means Open-Meteo did not send a value.</p>
+        </div>
+    </th:block>
+
+    <!-- Attribution required by Open-Meteo (CC BY 4.0) -->
+    <p class="weather-attribution" id="weatherAttribution">
+        <span th:text="#{label.weather.attribution}">Weather data from</span>
+        <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>
+        (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)
+    </p>
+    <br/>
+</div>
+
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

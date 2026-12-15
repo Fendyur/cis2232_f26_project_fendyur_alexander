@@ -8,6 +8,7 @@
     still be seen if Chart.js can not be loaded.
     @author BJM
     @modifiedby Claude (AI) 2026-12-16 Booking focused home page
+    @modifiedby Claude (AI) 2026-12-16 Added a Weather Forecast quick link (Open-Meteo API assignment)
 -->
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head}">
@@ -93,6 +94,8 @@
             <a th:href="@{/booking/add}" href="/booking/add" class="button" id="linkBookingAdd" th:text="#{label.booking.add}">Add Booking</a>
             <a th:href="@{/report/booking/monthly}" href="/report/booking/monthly" class="button" id="linkMonthlyReport" th:text="#{label.report.monthly.room.bookings}">Monthly Room Bookings</a>
             <a th:href="@{/booking/apiclient}" href="/booking/apiclient" class="button" id="linkApiClient" th:text="#{label.booking.apiclient}">Booking API Client</a>
+            <!-- Claude (AI) 2026-12-16 Quick link to the Weather page (Open-Meteo API assignment) -->
+            <a th:href="@{/weather}" href="/weather" class="button" id="linkWeather" th:text="#{label.weather.title}">Weather Forecast</a>
         </div>
     </div>
 

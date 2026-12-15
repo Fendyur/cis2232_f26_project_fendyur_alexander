@@ -41,6 +41,9 @@
                        th:text="#{label.report.monthly.room.bookings}">Monthly Room Bookings</a>
                 </div>
             </div>
+            <!-- Claude (AI) 2026-12-16 Added the Weather main menu item (Open-Meteo API assignment) -->
+            <a th:href="@{/weather}" href="/weather" class="accent navbar-item" id="menuWeather"
+               th:text="#{label.menu.weather}">Weather</a>
         </div>
     </div>
 </nav>
