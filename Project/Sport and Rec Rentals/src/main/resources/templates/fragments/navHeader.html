@@ -5,7 +5,9 @@
 <nav th:fragment="navbar" class="navbar nav" role="navigation" aria-label="main navigation">
     <div class="navbar-brand">
         <a th:href="@{/}" class="vert-align">
-            <img src="/images/ic_launcher.png" class="logo"></span>
+            <!-- Claude (AI) 2026-12-15 Replaced the template logo with the Sport and Rec Rentals icon -->
+            <img th:src="@{/images/sport_rec_logo.png}" src="/images/sport_rec_logo.png" class="logo"
+                 alt="Sport and Rec Rentals home">
         </a>
 
         <a role="button" class="navbar-burger burger" aria-label="menu" aria-expanded="false" id="burg"
