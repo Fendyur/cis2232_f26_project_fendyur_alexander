@@ -3,6 +3,8 @@
     Booking list view. Shows all bookings sorted by date and start time with
     Details, Edit and Delete actions for each row and a button to add a booking.
     Delete is a POST and asks the user to confirm first.
+    Claude (AI) 2026-12-15 Added the search by booking name (sprint 5): GET /booking?bookingName=...
+    uses the repository method findByBookingNameContainingIgnoreCaseOrderByBookingDateAscStartTimeAscIdAsc.
     @author Alexander Fendyur
     @author Claude (AI)
     @since 19/11/2026
@@ -43,6 +45,31 @@
         font-weight: bold;
         margin-bottom: 12px
     }
+
+    /* Claude (AI) 2026-12-15 Search form (sprint 5) */
+    .booking-search {
+        display: inline-block;
+        margin: 0 0 12px 0;
+        padding: 8px 12px;
+        background: #fff;
+        border-radius: 4px
+    }
+
+    .booking-search label {
+        font-weight: bold
+    }
+
+    .booking-search input[type=search] {
+        width: 240px;
+        padding: 4px 6px;
+        border: 1px solid #b5b5b5;
+        border-radius: 4px
+    }
+
+    .booking-search .button {
+        vertical-align: middle;
+        margin-left: 4px
+    }
 </style>
 <nav th:replace="fragments/navHeader :: navbar"></nav>
 
@@ -58,7 +85,21 @@
             <i class="fas fa-plus"></i>&nbsp;<span th:text="#{label.booking.add}">Add Booking</span>
         </a>
     </p>
-    <br/>
+
+    <!-- Claude (AI) 2026-12-15 Sprint 5 search by booking name (blank search or Clear shows all bookings) -->
+    <form th:action="@{/booking}" action="/booking" method="get" id="bookingSearchForm" class="booking-search"
+          role="search">
+        <label for="bookingNameSearch" th:text="#{label.booking.search.name}">Search by booking name:</label>
+        <input type="search" id="bookingNameSearch" name="bookingName" maxlength="100"
+               th:value="${searchBookingName}" placeholder="e.g. Smith"/>
+        <button type="submit" class="button is-link is-small" id="searchButton">
+            <i class="fas fa-search"></i>&nbsp;<span th:text="#{label.booking.search}">Search</span>
+        </button>
+        <a th:href="@{/booking}" href="/booking" class="button is-light is-small" id="clearSearchButton"
+           th:text="#{label.booking.search.clear}">Clear</a>
+    </form>
+    <p class="booking-message" id="searchMessage" th:if="${not #strings.isEmpty(searchMessage)}"
+       th:text="${searchMessage}">3 bookings found for 'smith'</p>
 
     <table id="bookingTable" class="wbb booking-table">
         <thead>
