@@ -1,73 +1,172 @@
 <!DOCTYPE html>
+<!--
+    Home page. Claude (AI) 2026-12-16 Replaced the squash assessments chart with a booking overview
+    (sprint 5): welcome and short description of Sport and Rec Rentals, quick links to the booking
+    pages and the Monthly Room Bookings report, and the number of bookings for each room type
+    (all bookings) as a Chart.js bar chart with a table of the same counts. The counts come from
+    BookingBO.countBookingsByRoomType (BaseController). The table is always shown so the counts can
+    still be seen if Chart.js can not be loaded.
+    @author BJM
+    @modifiedby Claude (AI) 2026-12-16 Booking focused home page
+-->
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
-<head th:include="fragments/head :: headerFragment">
-    <title id="pageTitle">Squash Skills Tracker</title>
-    <!--        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>-->
+<head th:replace="~{fragments/head :: head}">
+    <title id="pageTitle">Sport and Rec Rentals</title>
 </head>
 <body>
-<nav th:replace="fragments/navHeader :: navbar"></nav>
+<style scoped="scoped">
+    /* White panels on the steel blue page (same idea as the report chart panel) */
+    .home-panel {
+        max-width: 760px;
+        margin: 16px auto;
+        padding: 20px 24px;
+        background-color: #FFF;
+        border-radius: 12px;
+        text-align: center
+    }
 
-<!--        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>-->
-<div style="width:600px; height:350px;">
-    <canvas id="assessmentChart"></canvas>
+    .home-panel .title {
+        color: #1F4260 !important
+    }
+
+    .home-description {
+        max-width: 620px;
+        margin: 0 auto 16px auto;
+        color: #333
+    }
+
+    .home-links .button {
+        margin: 4px !important;
+        background-color: #4682B4;
+        border-color: #4682B4;
+        color: #FFF
+    }
+
+    .home-links .button:hover, .home-links .button:focus {
+        background-color: #1F4260;
+        border-color: #1F4260;
+        color: #FFF
+    }
+
+    .home-chart-container {
+        position: relative;
+        height: 300px;
+        margin: 8px auto 16px auto
+    }
+
+    .home-note {
+        color: #555;
+        margin-bottom: 8px
+    }
+
+    .room-table td, .room-table th {
+        padding: 2px 24px 2px 0 !important;
+        text-align: left
+    }
+
+    .room-table td.count, .room-table th.count {
+        text-align: right;
+        padding-right: 0 !important
+    }
+
+    .room-table tfoot td {
+        font-weight: bold;
+        border-top: 2px solid #4682B4
+    }
+</style>
+<nav th:replace="~{fragments/navHeader :: navbar}"></nav>
+
+<div class="container has-text-centered">
+    <h2 class="title is-2">
+        <span th:text="#{label.welcome.to}">Welcome to</span>
+        <span th:text="#{application.name}">Sport and Rec Rentals</span>
+    </h2>
+
+    <!-- Welcome: short description and quick links -->
+    <div class="home-panel" id="welcomePanel">
+        <p class="home-description" th:text="#{label.home.description}">
+            Book a room at the recreational facility and keep track of the booking details.
+        </p>
+        <h3 class="title is-5" th:text="#{label.home.quick.links}">Quick links</h3>
+        <div class="home-links">
+            <a th:href="@{/booking}" href="/booking" class="button" id="linkBookingList" th:text="#{label.booking.list}">Bookings</a>
+            <a th:href="@{/booking/add}" href="/booking/add" class="button" id="linkBookingAdd" th:text="#{label.booking.add}">Add Booking</a>
+            <a th:href="@{/report/booking/monthly}" href="/report/booking/monthly" class="button" id="linkMonthlyReport" th:text="#{label.report.monthly.room.bookings}">Monthly Room Bookings</a>
+            <a th:href="@{/booking/apiclient}" href="/booking/apiclient" class="button" id="linkApiClient" th:text="#{label.booking.apiclient}">Booking API Client</a>
+        </div>
+    </div>
+
+    <!-- Bookings by room type: chart (if Chart.js loaded) and the table of the same counts -->
+    <div class="home-panel" id="roomBookingsPanel">
+        <h3 class="title is-4" th:text="#{label.home.bookings.by.room}">Bookings by Room Type</h3>
+        <p class="home-note" th:text="#{label.home.bookings.by.room.note}">All bookings in the system.</p>
+
+        <div class="home-chart-container" id="roomBookingsChartContainer" style="display:none">
+            <canvas id="roomBookingsChart" aria-label="Bookings by room type bar chart" role="img"></canvas>
+        </div>
+
+        <table class="wbb centered room-table" id="roomBookingsTable">
+            <thead>
+            <tr>
+                <th th:text="#{label.home.room}">Room</th>
+                <th class="count" th:text="#{label.home.bookings}">Bookings</th>
+            </tr>
+            </thead>
+            <tbody>
+            <!-- Each row carries its room and count so the chart is drawn from the same values -->
+            <tr th:each="roomCount : ${roomBookingCounts}" class="room-row"
+                th:attr="data-room=${roomCount.key},data-count=${roomCount.value}">
+                <td th:text="${roomCount.key}">Party Room</td>
+                <td class="count" th:text="${roomCount.value}">0</td>
+            </tr>
+            </tbody>
+            <tfoot>
+            <tr>
+                <td th:text="#{label.home.total}">Total</td>
+                <td class="count" id="roomBookingsTotal" th:text="${totalBookings}">0</td>
+            </tr>
+            </tfoot>
+        </table>
+    </div>
 </div>
 
-<script th:inline="javascript">
-    const assessmentData = [[${assessments}]]; //Note possible syntax warning issue but functions correctly.
-    console.log('Assessment Data:', assessmentData);
-
-    const athleteNames = assessmentData.map(item => item.athleteName);
-
-    //const forehandDrives = [1,2,3];
-    const forehandDrives = assessmentData.map(item => item.forehandDrives);
-    const technicalScores = assessmentData.map(item => item.technicalScore);
-
-    const ctx = document.getElementById('assessmentChart');
-
-    new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: athleteNames,
-            datasets: [{
-                label: 'FH Drives',
-                data: forehandDrives,
-                borderWidth: 1,
-                // --- ADD TRENDLINE CONFIG HERE ---
-                trendlineLinear: {
-                    style: 'rgba(255, 99, 132, .8)',
-                    lineStyle: 'solid', // "solid", "dashed"
-                    width: 3
-                }
-            },
-                {
-                    label: 'Technical Score',
-                    data: technicalScores,
-                    borderWidth: 1,
-                    // --- ADD TRENDLINE CONFIG HERE ---
-                    trendlineLinear: {
-                        style: 'rgba(255, 99, 132, .8)',
-                        lineStyle: 'solid', // "solid", "dashed"
-                        width: 3
-                    }
-                }
-
-
-            ]
-        },
-        options: {
-            scales: {
-                y: {
-                    beginAtZero: true
-                }
-            }
+<script>
+    //Claude (AI) 2026-12-16 Bar chart of the bookings for each room type (drawn from the table rows)
+    (function () {
+        //Chart.js comes from a CDN in the head fragment; if it did not load only the table is shown
+        if (typeof Chart === 'undefined') {
+            return;
         }
-    })
-    ;
+        const roomRows = document.querySelectorAll('#roomBookingsTable tr.room-row');
+        const roomNames = Array.from(roomRows).map(row => row.dataset.room);
+        const bookingCounts = Array.from(roomRows).map(row => Number(row.dataset.count));
+
+        document.getElementById('roomBookingsChartContainer').style.display = '';
+        new Chart(document.getElementById('roomBookingsChart'), {
+            type: 'bar',
+            data: {
+                labels: roomNames,
+                datasets: [{
+                    label: 'Bookings',
+                    data: bookingCounts,
+                    backgroundColor: '#4682B4', //Steel blue project colour
+                    borderColor: '#1F4260',
+                    borderWidth: 1,
+                    maxBarThickness: 80
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                plugins: {legend: {display: false}},
+                color: '#333333',
+                scales: {y: {beginAtZero: true, ticks: {precision: 0}}}
+            }
+        });
+    })();
 </script>
 
+<br/>
 
-<footer th:replace="fragments/footer :: footer"></footer>
-
-
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>
