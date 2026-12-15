@@ -273,3 +273,101 @@ and form submit in `BookingControllerTest`.
   by side. The time pickers show 08:00-22:00 (`min`/`max`); the server still checks every rule.
 - The booking pages still render and work if the CDN styles and scripts (Bulma, Font Awesome, jQuery) are
   blocked.
+
+<!-- Claude (AI) 2026-12-16 Added the Open-Meteo weather section (API assignment) -->
+### Open-Meteo Weather (API assignment)
+The **Weather** page shows the daily weather forecast for the facility from the free
+[Open-Meteo](https://open-meteo.com/) forecast API (no API key). The API is called **from Java on the server**
+(not from the browser), the JSON is processed in Java and the result is shown with Thymeleaf.
+
+**Where:** main menu > **Weather** (top level item), or `http://localhost:8080/weather`. There is also a
+"Weather Forecast" quick link on the home page.
+
+**What it does**
+- The user enters the **number of days** (1-16, default 7) and clicks **Show forecast**. The form is sent with
+  GET, e.g. `/weather?forecastDays=10`. The value is checked with Spring validation on `WeatherForecastForm`
+  (`@NotNull`, `@Min(1)`, `@Max(16)`); an empty, out of range or non-numeric value shows the message in red
+  under the field and Open-Meteo is not called.
+- The location is fixed: the Sport and Rec Rentals facility, latitude 46.3912, longitude -63.7887, time zone
+  America/New_York (constants in `WeatherForecastBO`).
+- The page shows the location (and the grid point/elevation Open-Meteo used), a **summary** panel and a
+  **daily table**: date, weather (text), high / low, chance of rain (%), precipitation, max wind, sunrise and
+  sunset, with the units from the response. It ends with the "Weather data from Open-Meteo.com" attribution.
+
+**Request URL** (built by `WeatherForecastBO.buildForecastUrl`; the base URL is `openmeteo.forecast.url` in
+`application.properties` so it can be pointed at a test server, e.g.
+`mvn spring-boot:run -Dspring-boot.run.arguments=--openmeteo.forecast.url=http://127.0.0.1:8099/v1/forecast`):
+
+```
+https://api.open-meteo.com/v1/forecast?latitude=46.3912&longitude=-63.7887&timezone=America%2FNew_York&forecast_days=7&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,wind_speed_10m_max
+```
+
+**JSON processed** (`OpenMeteoForecastParser`, org.json). This is more complex than the pirate translator
+example (one nested string): the response has nested objects, units and eight parallel arrays.
+
+```json
+{"latitude":46.395,"longitude":-63.79,"elevation":31.0,"timezone":"America/New_York","timezone_abbreviation":"EST",
+ "daily_units":{"temperature_2m_max":"°C","precipitation_probability_max":"%","precipitation_sum":"mm","wind_speed_10m_max":"km/h",...},
+ "daily":{"time":["2026-12-16","2026-12-17",...],
+          "weather_code":[3,71,...],"temperature_2m_max":[-1.2,-0.4,...],"temperature_2m_min":[-6.8,-5.1,...],
+          "precipitation_probability_max":[10,65,...],"precipitation_sum":[0.0,2.3,...],
+          "sunrise":["2026-12-16T06:57",...],"sunset":["2026-12-16T15:13",...],"wind_speed_10m_max":[18.4,22.7,...]}}
+```
+
+- Top level: `latitude`, `longitude`, `elevation`, `timezone`, `timezone_abbreviation` (grid point shown on the page).
+- `daily_units`: the units shown with the values (defaults °C, %, mm, km/h if a unit is missing).
+- `daily`: **parallel arrays**. The `time` array decides the number of days; for each index `i` the parser
+  reads index `i` of every other array into one `DailyForecast` (date, weatherCode, weatherDescription,
+  maxTemp, minTemp, precipitationProbability, precipitationSum, sunrise, sunset, windSpeedMax). A JSON
+  `null`, a missing array, an array shorter than `time` or a value that is not a number gives a null value
+  (shown as "n/a") and a warning in the log instead of an error; a day whose date can not be read is skipped.
+- Dates are formatted as `Wed Dec 16` and the ISO sunrise/sunset date-times (`2026-12-16T06:57`) as `6:57 AM`.
+- **Weather code to text:** the WMO `weather_code` is converted by the `WeatherCode` enum (full WMO table):
+  0 Clear sky, 1 Mainly clear, 2 Partly cloudy, 3 Overcast, 45/48 Fog / Depositing rime fog,
+  51/53/55 Light/Moderate/Dense drizzle, 56/57 Light/Dense freezing drizzle, 61/63/65 Slight/Moderate/Heavy rain,
+  66/67 Light/Heavy freezing rain, 71/73/75 Slight/Moderate/Heavy snow fall, 77 Snow grains,
+  80/81/82 Slight/Moderate/Violent rain showers, 85/86 Slight/Heavy snow showers, 95 Thunderstorm,
+  96/99 Thunderstorm with slight/heavy hail (null = "Not available", other codes = "Unknown weather (code n)").
+
+**Summary** (`WeatherForecastBO.calculateSummary`, nulls skipped, ties go to the earlier day)
+
+| Item | Calculation |
+|------|-------------|
+| Warmest day | day with the highest `temperature_2m_max` |
+| Coldest day | day with the lowest `temperature_2m_min` |
+| Wettest day | highest `precipitation_probability_max`, then the highest `precipitation_sum` ("No precipitation expected" if every day is 0) |
+| Average high | average of the daily highs, 1 decimal |
+| Rainy days | number of days with a chance of precipitation of 50% or more ("n of 7") |
+| Total precipitation | sum of `precipitation_sum`, 1 decimal |
+
+**Errors** (no stack trace on the page; each one is logged by `OpenMeteoService`): Open-Meteo can not be
+reached (connection refused, time out), an HTTP status other than 200, an Open-Meteo error response
+(`{"error":true,"reason":"..."}`, the reason is shown), a response that is not JSON or has no daily data.
+The page shows a friendly message in a red box, e.g. "The weather service (Open-Meteo) could not be reached.
+Please try again later."
+
+**Classes**
+
+| Class | Purpose |
+|-------|---------|
+| `controllers/WeatherController` | `GET /weather`: validates the form, calls the service, puts the forecast or the error message in the model |
+| `service/OpenMeteoService` | builds the URL, sends the GET with `java.net.http.HttpClient` (time outs; gives the status and error body, which `CisUtilityNetwork.connectToApi` does not), parses, adds the summary |
+| `bo/OpenMeteoForecastParser` | reads the JSON (nested objects, units, parallel arrays, nulls, error responses) |
+| `bo/WeatherForecastBO` | facility constants, URL, days validation, date/time formats, summary calculations |
+| `bo/WeatherCode` | WMO weather code to text |
+| `entity/WeatherForecast`, `DailyForecast`, `ForecastSummary`, `WeatherForecastForm` | forecast, one day, summary, page input |
+| `exception/WeatherForecastException` | friendly error message (+ technical cause for the log) |
+| `templates/weather/forecast.html` | the page (works without the CDN styles/scripts) |
+
+**Unit tests** (`mvn test`, no internet needed): `OpenMeteoForecastParserTest` (parses the saved realistic
+sample `src/test/resources/openmeteo/forecast_7_days.json`: number of days, values matched by index, weather
+text, date/sunrise formats, units; `forecast_with_nulls.json` for nulls/short/missing arrays; error, malformed
+and empty responses), `WeatherCodeTest` (every WMO code), `WeatherForecastBOTest` (URL, days 1-16, formats,
+summary calculations), `WeatherForecastFormValidationTest`, `OpenMeteoServiceTest` (a small local JDK HTTP
+server stands in for Open-Meteo: request query, 200, 400 with reason, 500, malformed JSON, closed port) and
+`WeatherControllerTest` (MockMvc with a mocked service: default 7 days, validation errors, friendly error).
+`android-json` is excluded from `spring-boot-starter-test` in `pom.xml` so the tests use the same `org.json`
+library as the application.
+
+The existing browser (JavaScript) Open-Meteo call on the Booking API Client page (Sprint 4) is separate and
+unchanged.
