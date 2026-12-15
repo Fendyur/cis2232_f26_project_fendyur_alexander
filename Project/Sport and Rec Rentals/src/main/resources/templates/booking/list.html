@@ -10,7 +10,8 @@
     @since 19/11/2026
 -->
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="fragments/head :: head">
+<!-- Claude (AI) 2026-12-15 Wrapped fragment expressions in ~{} (removes the Thymeleaf deprecation warning) -->
+<head th:replace="~{fragments/head :: head}">
     <title id="pageTitle">Bookings</title>
 </head>
 <body>
@@ -46,32 +47,50 @@
         margin-bottom: 12px
     }
 
-    /* Claude (AI) 2026-12-15 Search form (sprint 5) */
+    /* Claude (AI) 2026-12-15 Search form (sprint 5): label, box and buttons on one centred line */
+    .booking-toolbar {
+        margin: 0 0 12px 0
+    }
+
     .booking-search {
-        display: inline-block;
-        margin: 0 0 12px 0;
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin: 12px 0 0 0;
         padding: 8px 12px;
         background: #fff;
         border-radius: 4px
     }
 
     .booking-search label {
-        font-weight: bold
+        font-weight: bold;
+        margin: 0
     }
 
     .booking-search input[type=search] {
         width: 240px;
+        height: 30px;
         padding: 4px 6px;
         border: 1px solid #b5b5b5;
         border-radius: 4px
     }
 
     .booking-search .button {
-        vertical-align: middle;
-        margin-left: 4px
+        margin: 0 !important
+    }
+
+    /* Claude (AI) 2026-12-15 Column headers a little apart from the first row */
+    .booking-table thead th {
+        border-bottom: 2px solid #4682B4;
+        white-space: nowrap
+    }
+
+    .booking-table td.nowrap {
+        white-space: nowrap
     }
 </style>
-<nav th:replace="fragments/navHeader :: navbar"></nav>
+<nav th:replace="~{fragments/navHeader :: navbar}"></nav>
 
 <div class="container has-text-centered">
     <h2 class="title is-2" th:text="#{label.booking.list}">Bookings</h2>
@@ -80,40 +99,44 @@
     <p class="booking-message error" th:if="${not #strings.isEmpty(messageError)}" th:text="${messageError}">Error message</p>
     <p class="booking-message success" th:if="${not #strings.isEmpty(messageSuccess)}" th:text="${messageSuccess}">Success message</p>
 
-    <p>
-        <a th:href="@{/booking/add}" href="/booking/add" class="button is-success" id="addBookingButton">
-            <i class="fas fa-plus"></i>&nbsp;<span th:text="#{label.booking.add}">Add Booking</span>
-        </a>
-    </p>
+    <!-- Claude (AI) 2026-12-15 Add button and search form grouped with space between them (sprint 5 formatting) -->
+    <div class="booking-toolbar">
+        <p>
+            <a th:href="@{/booking/add}" href="/booking/add" class="button is-success" id="addBookingButton">
+                <i class="fas fa-plus"></i>&nbsp;<span th:text="#{label.booking.add}">Add Booking</span>
+            </a>
+        </p>
 
-    <!-- Claude (AI) 2026-12-15 Sprint 5 search by booking name (blank search or Clear shows all bookings) -->
-    <form th:action="@{/booking}" action="/booking" method="get" id="bookingSearchForm" class="booking-search"
-          role="search">
-        <label for="bookingNameSearch" th:text="#{label.booking.search.name}">Search by booking name:</label>
-        <input type="search" id="bookingNameSearch" name="bookingName" maxlength="100"
-               th:value="${searchBookingName}" placeholder="e.g. Smith"/>
-        <button type="submit" class="button is-link is-small" id="searchButton">
-            <i class="fas fa-search"></i>&nbsp;<span th:text="#{label.booking.search}">Search</span>
-        </button>
-        <a th:href="@{/booking}" href="/booking" class="button is-light is-small" id="clearSearchButton"
-           th:text="#{label.booking.search.clear}">Clear</a>
-    </form>
+        <!-- Claude (AI) 2026-12-15 Sprint 5 search by booking name (blank search or Clear shows all bookings) -->
+        <form th:action="@{/booking}" action="/booking" method="get" id="bookingSearchForm" class="booking-search"
+              role="search">
+            <label for="bookingNameSearch" th:text="#{label.booking.search.name}">Search by booking name:</label>
+            <input type="search" id="bookingNameSearch" name="bookingName" maxlength="100"
+                   th:value="${searchBookingName}" placeholder="e.g. Smith"/>
+            <button type="submit" class="button is-link is-small" id="searchButton">
+                <i class="fas fa-search"></i>&nbsp;<span th:text="#{label.booking.search}">Search</span>
+            </button>
+            <a th:href="@{/booking}" href="/booking" class="button is-light is-small" id="clearSearchButton"
+               th:text="#{label.booking.search.clear}">Clear</a>
+        </form>
+    </div>
     <p class="booking-message" id="searchMessage" th:if="${not #strings.isEmpty(searchMessage)}"
        th:text="${searchMessage}">3 bookings found for 'smith'</p>
 
     <table id="bookingTable" class="wbb booking-table">
         <thead>
         <tr>
-            <th class="amount">ID</th>
-            <th>Booking Name</th>
-            <th>Room</th>
-            <th>Date</th>
-            <th>Time</th>
-            <th class="amount">Group Size</th>
-            <th class="flag">Equipment</th>
-            <th class="flag">Birthday</th>
-            <th class="amount">Total</th>
-            <th class="flag">Options</th>
+            <!-- Claude (AI) 2026-12-15 scope="col" on the headers and "Actions" instead of "Options" -->
+            <th scope="col" class="amount">ID</th>
+            <th scope="col">Booking Name</th>
+            <th scope="col">Room</th>
+            <th scope="col">Date</th>
+            <th scope="col">Time</th>
+            <th scope="col" class="amount">Group Size</th>
+            <th scope="col" class="flag">Equipment</th>
+            <th scope="col" class="flag">Birthday</th>
+            <th scope="col" class="amount">Total Price</th>
+            <th scope="col" class="flag">Actions</th>
         </tr>
         </thead>
         <tbody>
@@ -121,13 +144,13 @@
             <td class="amount" th:text="${current.id}">1</td>
             <td th:text="${current.bookingName}">Jane Doe</td>
             <td th:text="${current.roomType}">Party Room</td>
-            <td th:text="${current.bookingDate}">2026-10-03</td>
-            <td th:text="${current.startTime} + ' - ' + ${current.endTime}">13:00 - 16:00</td>
+            <td class="nowrap" th:text="${current.bookingDate}">2026-10-03</td>
+            <td class="nowrap" th:text="${current.startTime} + ' - ' + ${current.endTime}">13:00 - 16:00</td>
             <td class="amount" th:text="${current.groupNum}">12</td>
             <td class="flag" th:text="${current.equipmentNeeded} ? 'Yes' : 'No'">No</td>
             <td class="flag" th:text="${current.birthday} ? 'Yes' : 'No'">Yes</td>
             <td class="amount" th:text="'$' + ${#numbers.formatDecimal(current.totalPrice, 1, 'COMMA', 2, 'POINT')}">$258.75</td>
-            <td class="flag booking-actions">
+            <td class="flag booking-actions nowrap">
                 <a th:href="@{/booking/details/{id}(id=${current.id})}" class="button is-small is-info" title="Details">Details</a>
                 <a th:href="@{/booking/edit/{id}(id=${current.id})}" class="button is-small is-link" title="Edit">Edit</a>
                 <!-- Delete is a POST; the user confirms first (name/date come from the data attributes) -->
@@ -148,6 +171,6 @@
     <br/><br/>
 </div>
 
-<footer th:replace="fragments/footer :: footer"></footer>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

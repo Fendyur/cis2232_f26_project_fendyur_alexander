@@ -8,7 +8,8 @@
     @since 19/11/2026
 -->
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="fragments/head :: head">
+<!-- Claude (AI) 2026-12-15 Wrapped fragment expressions in ~{} (removes the Thymeleaf deprecation warning) -->
+<head th:replace="~{fragments/head :: head}">
     <title id="pageTitle">Booking Details</title>
 </head>
 <body>
@@ -42,7 +43,7 @@
         margin: 0 6px
     }
 </style>
-<nav th:replace="fragments/navHeader :: navbar"></nav>
+<nav th:replace="~{fragments/navHeader :: navbar}"></nav>
 
 <div class="container has-text-centered">
     <h2 class="title is-2" th:text="#{label.booking.details} + ' #' + ${booking.id}">Booking Details</h2>
@@ -97,6 +98,6 @@
     <br/>
 </div>
 
-<footer th:replace="fragments/footer :: footer"></footer>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>

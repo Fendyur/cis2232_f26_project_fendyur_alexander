@@ -4,12 +4,15 @@
     existing booking (hidden id). Errors from Spring Validation and the business
     validation are shown under each field. Prices are not entered, they are
     calculated when the form is submitted.
+    Claude (AI) 2026-12-15 Sprint 5 formatting: all inputs the same width, help text for the date/time
+    formats and the operating hours / double booking rules, global errors shown, Submit and Cancel buttons.
     @author Alexander Fendyur
     @author Claude (AI)
     @since 19/11/2026
 -->
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="fragments/head :: head">
+<!-- Claude (AI) 2026-12-15 Wrapped fragment expressions in ~{} (removes the Thymeleaf deprecation warning) -->
+<head th:replace="~{fragments/head :: head}">
     <title id="pageTitle">Add/Edit Booking</title>
 </head>
 <body>
@@ -21,12 +24,41 @@
         font-weight: bold
     }
 
-    .booking-form input[type=text], .booking-form input[type=email], .booking-form input[type=tel] {
-        width: 260px
+    /* Claude (AI) 2026-12-15 Same width and height for every input so they line up */
+    .booking-form input[type=text], .booking-form input[type=email], .booking-form input[type=tel],
+    .booking-form input[type=date], .booking-form input[type=time], .booking-form select {
+        width: 260px;
+        height: 28px;
+        padding: 2px 6px;
+        border: 1px solid #b5b5b5;
+        border-radius: 4px;
+        background: #fff
     }
 
     .booking-form input[type=number] {
-        width: 100px
+        width: 100px;
+        height: 28px;
+        padding: 2px 6px;
+        border: 1px solid #b5b5b5;
+        border-radius: 4px
+    }
+
+    /* Claude (AI) 2026-12-15 Help text under a field, lined up with the inputs */
+    .booking-form .field-help {
+        margin: 2px 0 0 138px;
+        font-size: 0.85em;
+        color: #363636 !important;
+        max-width: 360px;
+        white-space: normal !important /* .wbb sets nowrap so long help text would not wrap */
+    }
+
+    .booking-form .form-buttons {
+        margin-top: 24px;
+        text-align: center
+    }
+
+    .booking-form .form-buttons .button {
+        margin: 0 4px
     }
 
     .booking-form p {
@@ -44,7 +76,7 @@
         font-style: italic
     }
 </style>
-<nav th:replace="fragments/navHeader :: navbar"></nav>
+<nav th:replace="~{fragments/navHeader :: navbar}"></nav>
 
 <div class="container has-text-centered">
     <h2 class="title is-2" th:if="${booking.id != null}" th:text="#{label.booking.edit} + ' #' + ${booking.id}">Edit Booking</h2>
@@ -59,6 +91,9 @@
 
         <!-- Hidden ID field (set when editing) -->
         <input type="hidden" th:field="*{id}"/>
+
+        <!-- Claude (AI) 2026-12-15 Errors that are not for one field (none are added today, shown just in case) -->
+        <p class="cd" th:each="globalError : ${#fields.globalErrors()}" th:text="${globalError}">Global error</p>
 
         <p>
             <label class="field-label" for="roomType">Room Type:</label>
@@ -75,22 +110,27 @@
             <input type="date" th:field="*{bookingDate}" id="bookingDate" placeholder="yyyy-mm-dd"/>
         </p>
         <p class="cd" th:if="${#fields.hasErrors('bookingDate')}" th:errors="*{bookingDate}">Date error</p>
+        <!-- Claude (AI) 2026-12-15 Help text for the date format and rule (under the error) -->
+        <p class="field-help" id="bookingDateHelp" th:text="#{label.booking.help.date}">Format yyyy-mm-dd.</p>
 
         <p>
             <label class="field-label" for="startTime">Start Time:</label>
-            <input type="time" th:field="*{startTime}" id="startTime" placeholder="hh:mm"/>
+            <!-- Claude (AI) 2026-12-15 min/max show the operating hours in the time picker (the server checks them) -->
+            <input type="time" th:field="*{startTime}" id="startTime" placeholder="hh:mm" min="08:00" max="22:00"/>
         </p>
         <p class="cd" th:if="${#fields.hasErrors('startTime')}" th:errors="*{startTime}">Start time error</p>
 
         <p>
             <label class="field-label" for="endTime">End Time:</label>
-            <input type="time" th:field="*{endTime}" id="endTime" placeholder="hh:mm"/>
+            <input type="time" th:field="*{endTime}" id="endTime" placeholder="hh:mm" min="08:00" max="22:00"/>
         </p>
         <p class="cd" th:if="${#fields.hasErrors('endTime')}" th:errors="*{endTime}">End time error</p>
+        <!-- Claude (AI) 2026-12-15 Help text for the time format and the sprint 5 rules (under the errors) -->
+        <p class="field-help" id="timeHelp" th:text="#{label.booking.help.time}">24 hour hh:mm.</p>
 
         <p>
             <label class="field-label" for="groupNum">Group Size:</label>
-            <input type="number" th:field="*{groupNum}" id="groupNum" min="1"/>
+            <input type="number" th:field="*{groupNum}" id="groupNum" min="1" max="200"/>
         </p>
         <p class="cd" th:if="${#fields.hasErrors('groupNum')}" th:errors="*{groupNum}">Group size error</p>
 
@@ -125,16 +165,17 @@
 
         <p class="booking-note" th:text="#{label.booking.price.note}">Prices are calculated when you submit.</p>
 
-        <!-- Submit button -->
-        <button type="submit" style="display:block;margin-top:24px!important" class="centered button is-link"
-                th:text="#{label.submit}">Submit</button>
-        <p class="centered2">
-            <a th:href="@{/booking}" th:text="#{label.booking.back.to.list}">Back to the booking list</a>
+        <!-- Submit and cancel buttons -->
+        <!-- Claude (AI) 2026-12-15 Buttons side by side like the details page (cancel goes back to the list) -->
+        <p class="form-buttons">
+            <button type="submit" class="button is-link" id="submitButton" th:text="#{label.submit}">Submit</button>
+            <a th:href="@{/booking}" href="/booking" class="button is-light" id="cancelButton"
+               th:text="#{label.booking.back.to.list}">Back to the booking list</a>
         </p>
     </form>
     <br/><br/>
 </div>
 
-<footer th:replace="fragments/footer :: footer"></footer>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>
 </html>
