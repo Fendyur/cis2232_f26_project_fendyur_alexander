@@ -6,8 +6,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -25,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * @since 19/11/2026
  * @modifiedby Claude (AI) 2026-12-15 Labelled the sprint 5 required calculation tests (1 and 2
  * of 4) and added the room only test.
+ * @modifiedby Claude (AI) 2026-12-16 Added the tests for countBookingsByRoomType (home page
+ * bookings by room type chart and table).
  */
 class BookingBOTest {
 
@@ -192,5 +200,74 @@ class BookingBOTest {
         assertEquals(33.75, BookingBO.roundToCents(33.749999999), DELTA);
         assertEquals(0.13, BookingBO.roundToCents(0.125), DELTA);
         assertEquals(10.12, BookingBO.roundToCents(10.124), DELTA);
+    }
+
+    //Claude (AI) 2026-12-16 Tests for the home page count of bookings by room type
+
+    /**
+     * Each booking is counted once for its room type and the rooms are in the
+     * same order as the room type list.
+     *
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 16/12/2026
+     */
+    @Test
+    void countBookingsByRoomTypeCountsEachRoom() {
+        List<Booking> bookings = Arrays.asList(
+                buildBooking(BookingBO.ROOM_TYPE_GYM, false, true),
+                buildBooking(BookingBO.ROOM_TYPE_PARTY_ROOM, true, false),
+                buildBooking(BookingBO.ROOM_TYPE_GYM, false, false),
+                buildBooking(BookingBO.ROOM_TYPE_SMALL_REC_ROOM, false, false),
+                buildBooking(BookingBO.ROOM_TYPE_GYM, true, true));
+
+        Map<String, Integer> bookingCounts = BookingBO.countBookingsByRoomType(bookings);
+
+        assertEquals(1, bookingCounts.get(BookingBO.ROOM_TYPE_PARTY_ROOM));
+        assertEquals(3, bookingCounts.get(BookingBO.ROOM_TYPE_GYM));
+        assertEquals(1, bookingCounts.get(BookingBO.ROOM_TYPE_SMALL_REC_ROOM));
+        assertEquals(BookingBO.ROOM_TYPES, new ArrayList<>(bookingCounts.keySet()));
+    }
+
+    /**
+     * With no bookings (empty list or null) every room type is still shown
+     * with a count of 0.
+     *
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 16/12/2026
+     */
+    @Test
+    void countBookingsByRoomTypeShowsZeroForEveryRoomWhenNoBookings() {
+        Map<String, Integer> emptyCounts = BookingBO.countBookingsByRoomType(new ArrayList<>());
+        Map<String, Integer> nullCounts = BookingBO.countBookingsByRoomType(null);
+
+        assertEquals(BookingBO.ROOM_TYPES, new ArrayList<>(emptyCounts.keySet()));
+        assertTrue(emptyCounts.values().stream().allMatch(count -> count == 0));
+        assertEquals(emptyCounts, nullCounts);
+    }
+
+    /**
+     * A booking with a missing or unknown room type (or a null booking) is not
+     * counted and does not add a new room to the result.
+     *
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 16/12/2026
+     */
+    @Test
+    void countBookingsByRoomTypeIgnoresUnknownRooms() {
+        List<Booking> bookings = Arrays.asList(
+                buildBooking("Pool", false, false),
+                buildBooking(null, false, false),
+                null,
+                buildBooking(BookingBO.ROOM_TYPE_PARTY_ROOM, false, false));
+
+        Map<String, Integer> bookingCounts = BookingBO.countBookingsByRoomType(bookings);
+
+        assertEquals(3, bookingCounts.size());
+        assertEquals(1, bookingCounts.get(BookingBO.ROOM_TYPE_PARTY_ROOM));
+        assertEquals(0, bookingCounts.get(BookingBO.ROOM_TYPE_GYM));
+        assertEquals(0, bookingCounts.get(BookingBO.ROOM_TYPE_SMALL_REC_ROOM));
     }
 }

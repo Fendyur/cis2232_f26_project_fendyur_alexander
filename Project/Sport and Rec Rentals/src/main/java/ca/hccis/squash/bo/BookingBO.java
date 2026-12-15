@@ -4,7 +4,9 @@ import ca.hccis.squash.jpa.entity.Booking;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Business logic for a booking: calculates the prices of a booking from the
@@ -21,6 +23,8 @@ import java.util.List;
  * @author Alexander Fendyur
  * @author Claude (AI)
  * @since 19/11/2026
+ * @modifiedby Claude (AI) 2026-12-16 Added countBookingsByRoomType for the booking chart and
+ * table on the home page (sprint 5).
  */
 public class BookingBO {
 
@@ -110,5 +114,38 @@ public class BookingBO {
      */
     public static double roundToCents(double amount) {
         return BigDecimal.valueOf(amount).setScale(PRICE_DECIMAL_PLACES, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    //Claude (AI) 2026-12-16 Count of bookings for each room type, used by the home page chart and table
+
+    /**
+     * Count the bookings for each room type. Every room type is in the result
+     * (in the order of ROOM_TYPES) even if it has no bookings, so the home
+     * page chart and table always show Party Room, Gym and Small Rec Room.
+     * A booking with a missing or unknown room type is not counted.
+     *
+     * @param bookings Bookings to count (null is treated as no bookings)
+     * @return Room type mapped to the number of bookings for that room
+     * @author Alexander Fendyur
+     * @author Claude (AI)
+     * @since 16/12/2026
+     */
+    public static Map<String, Integer> countBookingsByRoomType(Iterable<Booking> bookings) {
+        //Start every room type at 0 (LinkedHashMap keeps the ROOM_TYPES order)
+        Map<String, Integer> bookingCounts = new LinkedHashMap<>();
+        for (String roomType : ROOM_TYPES) {
+            bookingCounts.put(roomType, 0);
+        }
+        if (bookings == null) {
+            return bookingCounts;
+        }
+
+        //Add one for each booking of a known room type
+        for (Booking booking : bookings) {
+            if (booking != null && bookingCounts.containsKey(booking.getRoomType())) {
+                bookingCounts.merge(booking.getRoomType(), 1, Integer::sum);
+            }
+        }
+        return bookingCounts;
     }
 }

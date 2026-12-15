@@ -29,35 +29,14 @@
                     <a th:href="@{/booking/apiclient}" class="accent navbar-item" th:text="#{label.menu.bookings.apiclient}">API Client</a>
                 </div>
             </div>
+            <!-- Claude (AI) 2026-12-16 Removed the Assessments menu (View, List Edit), the squash
+                 Athlete/Assessor and Technical Score reports and the Other menu (About, Pirate) from the site -->
             <div class="navbar-item has-dropdown is-hoverable">
-                <a th:href="@{/skillsassessmentsquashtechnical}" href="/skillsassessmentsquashtechnical/" class="accent navbar-link">Assessments</a>
+                <a th:href="@{/report}" href="/report" class="accent navbar-link">Reports</a>
                 <div class="accent-background navbar-dropdown">
-                    <a th:href="@{/skillsassessmentsquashtechnical}" class="accent navbar-item">View</a>
-                    <a th:href="@{/skillsassessmentsquashtechnical/list/edit}" class="accent navbar-item">List Edit</a>
-                </div>
-            </div>
-            <div class="navbar-end">
-                <div class="navbar-item has-dropdown is-hoverable">
-                    <a th:href="@{/report}" href="/about" class="accent navbar-link">Reports</a>
-                    <div class="accent-background navbar-dropdown">
-                        <a th:href="@{/report/squash/name}" class="accent navbar-item"
-                           th:text="#{label.report.athlete.assessor.report}">Name report-placeholder</a>
-                        <a th:href="@{/report/squash/score}" class="accent navbar-item"
-                           th:text="#{label.report.score.range}">Score range report-placeholder</a>
-                        <!-- Claude (AI) 2026-10-29 Added monthly room bookings report -->
-                        <a th:href="@{/report/booking/monthly}" class="accent navbar-item"
-                           th:text="#{label.report.monthly.room.bookings}">Monthly Room Bookings</a>
-                    </div>
-                </div>
-                <div class="navbar-end">
-                    <div class="navbar-item has-dropdown is-hoverable">
-                        <a th:href="@{/about}" href="/about" class="accent navbar-link">Other</a>
-                        <div class="accent-background navbar-dropdown">
-                            <a th:href="@{/about}" href="/about" class="accent navbar-item">About</a>
-                            <hr class="navbar-divider">
-                            <a th:href="@{/pirate}" href="/pirate" class="accent navbar-item">Pirate</a>
-                        </div>
-                    </div>
+                    <!-- Claude (AI) 2026-10-29 Added monthly room bookings report -->
+                    <a th:href="@{/report/booking/monthly}" class="accent navbar-item"
+                       th:text="#{label.report.monthly.room.bookings}">Monthly Room Bookings</a>
                 </div>
             </div>
         </div>
