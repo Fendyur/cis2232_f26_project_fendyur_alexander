@@ -19,6 +19,8 @@ import java.util.ArrayList;
  *
  * @since 20220624
  * @author BJM
+ * @modifiedby Claude (AI) 2026-12-16 Removed the /about page (Other menu) from the site
+ * (sprint 5 clean up).
  */
 @Controller
 public class BaseController {
@@ -55,14 +57,5 @@ public class BaseController {
         return "index";
     }
 
-    /**
-     * Send the user to the about view.
-     *
-     * @since 20220624
-     * @author BJM
-     */
-    @RequestMapping("/about")
-    public String about() {
-        return "other/about";
-    }
+    //Claude (AI) 2026-12-16 Removed the /about page (Other menu) from the site
 }
